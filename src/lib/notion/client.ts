@@ -23,8 +23,15 @@ const RATE_LIMIT_PER_SECOND = 3;
 const MIN_GAP_MS = 1000 / RATE_LIMIT_PER_SECOND;
 const MAX_RETRIES = 5;
 
+/**
+ * The SDK's own default API version is used deliberately. Pinning the old
+ * `2022-06-28` predates data sources, and in this workspace a database's ID and
+ * its data source's ID differ — relation properties point at the data source,
+ * and page creation needs the data source as parent. On the old version those
+ * calls fail, which is what first showed up as unreadable row counts.
+ */
 export function clientForToken(token: string): Client {
-  return new Client({ auth: token, notionVersion: '2022-06-28' });
+  return new Client({ auth: token });
 }
 
 let platform: Client | undefined;

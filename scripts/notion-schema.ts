@@ -24,9 +24,16 @@ type PropertyInfo = {
 };
 
 type DatabaseInfo = {
+  /** The database's own ID — what a notion.so URL contains. */
   id: string;
+  /**
+   * The data source's ID, which is what the API actually needs: relation
+   * properties point at it, queries take it, and a new page's parent is it.
+   * In this workspace the two differ, so both are recorded.
+   */
+  dataSourceId: string;
   title: string;
-  parentTitle?: string;
+  parentPageId?: string;
   properties: Record<string, PropertyInfo>;
   rowCount: number;
 };
@@ -80,24 +87,26 @@ async function main() {
       properties[name] = info;
     }
 
-    // One cheap query per database, to see whether it already holds rows.
-    const rowCount = await countRows(item.id);
-
+    // On API version 2025-09-03 a `data_source` search result's own `id` is
+    // the data source ID, and its parent is the database that holds it. That
+    // is the pair everything else needs.
     databases.push({
-      id: item.id,
+      id: databaseIdOf(item) ?? '(unknown)',
+      dataSourceId: item.id,
       title,
-      parentTitle: parentTitleOf(item),
+      parentPageId: pageParentOf(item),
       properties,
-      rowCount,
+      rowCount: await countRows(item.id),
     });
   }
 
   databases.sort((a, b) => a.title.localeCompare(b.title));
 
   for (const db of databases) {
-    const where = db.parentTitle ? ` (in ${db.parentTitle})` : '';
-    console.log(`\n${db.title}${where} — ${db.rowCount} row(s)`);
-    console.log(`  id: ${db.id}`);
+    const rows = db.rowCount < 0 ? 'unreadable' : `${db.rowCount} row(s)`;
+    console.log(`\n${db.title} — ${rows}`);
+    console.log(`  database   : ${db.id}`);
+    console.log(`  dataSource : ${db.dataSourceId}`);
     for (const [name, info] of Object.entries(db.properties)) {
       const extra = info.options
         ? ` [${info.options.join(', ')}]`
@@ -117,20 +126,18 @@ async function main() {
   }
 }
 
+/** A real count, by paging to the end. Returns -1 if the query fails. */
 async function countRows(dataSourceId: string): Promise<number> {
   try {
-    const res = await notionCall('dataSources.query', () =>
-      notionClient().dataSources.query({ data_source_id: dataSourceId, page_size: 1 }),
+    const rows = await collectAll('dataSources.query', (cursor) =>
+      getPlatformNotion()
+        .dataSources.query({ data_source_id: dataSourceId, page_size: 100, start_cursor: cursor })
+        .then((r) => ({ results: r.results, next_cursor: r.next_cursor })),
     );
-    const { results, has_more } = res as { results: unknown[]; has_more: boolean };
-    return has_more ? -1 : results.length;
+    return rows.length;
   } catch {
     return -1;
   }
-}
-
-function notionClient() {
-  return getPlatformNotion();
 }
 
 function plainTitle(item: Record<string, unknown>): string {
@@ -144,14 +151,16 @@ function plainTitle(item: Record<string, unknown>): string {
   return name || '(untitled)';
 }
 
-function parentTitleOf(item: Record<string, unknown>): string | undefined {
+/** The database that holds this data source. */
+function databaseIdOf(item: Record<string, unknown>): string | undefined {
   const parent = item.parent as Record<string, unknown> | undefined;
-  if (!parent) return undefined;
-  return typeof parent.page_id === 'string'
-    ? `page ${parent.page_id}`
-    : typeof parent.database_id === 'string'
-      ? `database ${parent.database_id}`
-      : undefined;
+  return typeof parent?.database_id === 'string' ? parent.database_id : undefined;
+}
+
+/** The page the database sits on, when the API reports one. */
+function pageParentOf(item: Record<string, unknown>): string | undefined {
+  const dbParent = item.database_parent as Record<string, unknown> | undefined;
+  return typeof dbParent?.page_id === 'string' ? dbParent.page_id : undefined;
 }
 
 void main();

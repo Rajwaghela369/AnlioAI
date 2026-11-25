@@ -45,3 +45,5 @@ next-env.d.ts
 
 # worker/runtime artifacts
 /logs
+
+/src/generated/prisma

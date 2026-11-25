@@ -4,7 +4,7 @@ An adaptable customer support agent that any business can set up from its own
 data. It remembers every customer, follows the business's rules, hands
 sensitive work to people, and can explain every decision it made.
 
-**Status:** Phase 1 step 1 complete — foundations and infrastructure.
+**Status:** Phase 1 steps 1–2 complete — infrastructure and the session service.
 Tracking lives in [docs/progress.md](docs/progress.md); the full plan is
 [docs/mvp-project-plan.md](docs/mvp-project-plan.md).
 
@@ -82,7 +82,7 @@ embeddings) and Langfuse. It must pass before step 2 starts.
 
 | Service | Notes |
 | --- | --- |
-| Neon Postgres | EU region (`eu-central-1`, `eu-west-2`, `eu-west-3`) — the region is in the host name. Our own database; holds session management only, never business records. |
+| Neon Postgres | EU region (`eu-central-1`, `eu-west-2`, `eu-west-3`) — the region is in the host name. Our own database; holds session management only, never business records. Needs both the pooled URL (`DATABASE_URL`) and the unpooled one (`DIRECT_URL`, the same string without `-pooler`). |
 | Cognee Cloud | EU workspace. Copy **API base URL**, **Tenant ID** and an API key from Connect → API Keys. Configure Gemini as both the LLM and the embedding provider in the workspace. |
 | Google Gemini | One API key (Google AI Studio). Used by our code and by the Cognee workspace. |
 | Langfuse | EU region: `https://cloud.langfuse.com`. |
@@ -102,7 +102,10 @@ region is not visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | `npm test` | Vitest |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
-| `npm run db:generate` / `db:migrate` | Drizzle migrations (used from step 2) |
+| `npm run db:migrate` | Create and apply a migration (dev) |
+| `npm run db:deploy` | Apply pending migrations (CI, deploy) |
+| `npm run db:generate` | Regenerate the Prisma client |
+| `npm run db:studio` | Browse the session database |
 
 ## Layout
 
@@ -112,7 +115,10 @@ src/app/                  Next.js App Router
 src/lib/config/env.ts     the only place process.env is read; EU region assertion
 src/lib/logging/          logger that drops message text, keys and tokens
 src/lib/crypto/           AES-256-GCM for session credentials
-src/lib/db/               Neon + Drizzle
+prisma/                   Prisma schema and migrations
+src/generated/prisma/     generated Prisma client (gitignored)
+src/lib/db/               Neon + Prisma client
+src/lib/session/          session service and resource register
 src/lib/cognee/           Cognee Cloud HTTP client
 src/lib/llm/              Gemini (platform key now, per-session keys from Phase 3)
 src/lib/observability/    Langfuse
@@ -129,6 +135,12 @@ worker/                   Node worker: long jobs, hourly sweeper (from step 3)
   Conversation content belongs in Langfuse traces, not logs.
 - **Credentials are encrypted with the session ID and field name as AAD**, so a
   ciphertext cannot be moved to another row or column and still decrypt.
+- **Register every resource a session creates, as you create it.** An
+  unregistered resource cannot be deleted later, which would quietly break the
+  deletion receipt's promise.
+- **Migrations use `DIRECT_URL`,** the unpooled Neon host. `prisma.config.ts`
+  is the one place that reads `process.env` directly: it runs in the CLI,
+  before the app's env module exists.
 
 ## Things that bit us, so they stay written down
 
@@ -152,6 +164,10 @@ worker/                   Node worker: long jobs, hourly sweeper (from step 3)
 
 ## Known issues
 
-- `npm audit` reports 4 moderate advisories, all from `esbuild` bundled inside
-  `drizzle-kit`. Dev-only and transitive; fixing it means downgrading
-  `drizzle-kit` to 0.18, so it stands.
+- `npm audit` reports 3 high advisories, all from `effect` inside
+  `@prisma/config`, which only the Prisma CLI loads. Dev-only and transitive;
+  the fix is a downgrade to Prisma 6, so it stands.
+- `prisma init` writes agent instruction files into `.claude/skills`,
+  `.windsurf/skills` and `.agents/`, fetched from GitHub. They were removed —
+  the repo does not carry third-party agent instructions that nobody asked for.
+  `npx prisma init` would bring them back.

@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md) and
 does not change here — this file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 1 · step 1 done, step 2 not started.
+**Now:** Phase 1 · steps 1–2 done, step 3 next.
 
 ---
 
@@ -20,8 +20,8 @@ decided along the way, and what is still open.
 | # | Step | State |
 | --- | --- | --- |
 | 1 | Repo and infrastructure | **done** |
-| 2 | Session service on Neon | next |
-| 3 | Deletion job and hourly sweeper | open |
+| 2 | Session service on Neon | **done** |
+| 3 | Deletion job and hourly sweeper | next |
 | 4 | Notion mode — OAuth and NordHaus seed | open |
 | 5 | Supabase mode — `support` schema and read-only role | open |
 | 6 | Sync into Cognee with typed models | open |
@@ -40,6 +40,25 @@ services, and `npm run check:infra` as the gate.
 `check:infra` passes 7/7 against live credentials: EU regions, Neon, Cognee
 Cloud, Gemini, Gemini embeddings, Langfuse auth, Langfuse tracing.
 
+### Step 2 — Session service on Neon ✅
+
+Prisma schema and migration for the four tables, the session service, and the
+resource register.
+
+- `createSession` inserts the row first, because credential encryption binds
+  each secret to the session ID — one transaction, so a session never exists
+  with half its credentials.
+- `requireUsableSession` is the gate: unknown, expired, `deleting`, `deleted`
+  and `deletion_failed` are all refused. Credentials become unreachable the
+  moment deletion is requested.
+- `registerResource` is an upsert on `(session_id, kind, ref)`, so repeating a
+  registration is harmless and a retry cannot create duplicates.
+- `requestDeletion` is idempotent and keeps the original `end_reason`.
+- `expires_at` defaults to `now() + interval '7 days'` **in the database**, so
+  no caller can extend a session's life.
+- 27 tests, run against real Neon — a mock could not show that rows survive a
+  round trip through Postgres. Each test deletes its own sessions.
+
 ---
 
 ## Decisions
@@ -48,6 +67,12 @@ Choices that are not obvious from the code, and why.
 
 | Decision | Why |
 | --- | --- |
+| Prisma, not Drizzle | Chosen by Raj mid-step-2. Schema, migration and client swapped before any Drizzle code existed beyond the connection file. |
+| Prisma enums rather than the plan's `text` + `check` | Same constraint, but the generated client types it, so an invalid status cannot be written from code. |
+| `DIRECT_URL` for migrations | Neon's pooled endpoint is PgBouncer in transaction mode; Migrate needs session-level statements and advisory locks. |
+| `prisma.config.ts` reads `process.env` directly | It runs in the CLI, before the app's env module exists. The one documented exception to `getEnv()`. |
+| Prisma's auto-installed agent skills removed | `prisma init` writes instruction files from GitHub into `.claude/`, `.windsurf/` and `.agents/`. Not something the repo should carry unasked. |
+| Session tests hit real Neon | The claim being tested is that rows survive Postgres — defaults, cascades, enum constraints. A mock would assert our own assumptions back at us. |
 | Cognee Cloud, not self-hosted | Chosen by Raj. No container to run; EU workspace. |
 | EU regions asserted in code, not a checklist | Region is a one-way door for Neon, Langfuse and Cognee — moving later means recreating the projects. |
 | `COGNEE_REGION` declared by hand | A Cognee Cloud tenant host (`tenant-<id>.aws.cognee.ai`) does not name its region, so there is nothing to read. |
@@ -84,3 +109,4 @@ Choices that are not obvious from the code, and why.
 | Date | What |
 | --- | --- |
 | 2026-11-25 | Repo scaffolded, step 1 built, `check:infra` green 7/7. Langfuse migrated v3 → v6 after finding v3 ingestion dead. Docker/self-hosted Cognee removed in favour of Cognee Cloud. |
+| 2026-11-25 | Step 2: Drizzle swapped for Prisma 7, four tables migrated onto Neon, session service and resource register built. 27 tests green. |

@@ -34,7 +34,7 @@ const schema = z.object({
   COGNEE_REGION: z.string().min(2).default('eu'),
 
   GEMINI_API_KEY: z.string().min(1),
-  GEMINI_MODEL: z.string().min(1).default('gemini-3-pro-preview'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3-flash-preview'),
   GEMINI_EMBEDDING_MODEL: z.string().min(1).default('gemini-embedding-001'),
 
   LANGFUSE_BASE_URL: z.string().url().default('https://cloud.langfuse.com'),

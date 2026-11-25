@@ -10,11 +10,18 @@
 
 import 'dotenv/config';
 
+import { NodeSDK } from '@opentelemetry/sdk-node';
+
 import { assertEuRegions, checkEuRegions, getEnv } from '../src/lib/config/env';
 import { pingDb } from '../src/lib/db/client';
 import { pingCognee } from '../src/lib/cognee/client';
 import { pingEmbeddings, pingGemini } from '../src/lib/llm/gemini';
-import { pingLangfuse, shutdownLangfuse } from '../src/lib/observability/langfuse';
+import {
+  checkLangfuseAuth,
+  emitTestTrace,
+  getSpanProcessor,
+  shutdownLangfuse,
+} from '../src/lib/observability/langfuse';
 
 type Result = { name: string; ok: boolean; detail: string };
 
@@ -58,6 +65,11 @@ async function main() {
     }
   }
 
+  // Tracing is OpenTelemetry-based from SDK v6, so the exporter has to be
+  // registered before any observation is created.
+  const otel = new NodeSDK({ spanProcessors: [getSpanProcessor()] });
+  otel.start();
+
   results.push(
     await check('Neon', async () => {
       const { version } = await pingDb();
@@ -75,9 +87,13 @@ async function main() {
       const { model, dimensions } = await pingEmbeddings();
       return `${model}, ${dimensions} dimensions`;
     }),
-    await check('Langfuse', async () => {
-      const { traceId, baseUrl } = await pingLangfuse();
-      return `trace ${traceId} on ${new URL(baseUrl).host}`;
+    await check('Langfuse auth', async () => {
+      const { projectName } = await checkLangfuseAuth();
+      return `project "${projectName}" on ${new URL(env.LANGFUSE_BASE_URL).host}`;
+    }),
+    await check('Langfuse tracing', async () => {
+      const { traceId } = await emitTestTrace();
+      return `trace ${traceId} exported`;
     }),
   );
 
@@ -86,6 +102,7 @@ async function main() {
   }
 
   await shutdownLangfuse();
+  await otel.shutdown();
 
   const failed = results.filter((r) => !r.ok);
   if (failed.length > 0) {

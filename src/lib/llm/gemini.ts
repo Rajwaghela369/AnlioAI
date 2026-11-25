@@ -13,7 +13,9 @@ import { getEnv } from '@/lib/config/env';
 let cached: GoogleGenAI | undefined;
 
 export function clientForKey(apiKey: string): GoogleGenAI {
-  return new GoogleGenAI({ apiKey });
+  // The SDK defaults to API version v1, where several current models — including
+  // the 3.x flash family — are not exposed and answer 404. v1beta serves them.
+  return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } });
 }
 
 /** Platform client. Not for customer conversations. */

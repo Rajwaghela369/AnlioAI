@@ -14,7 +14,7 @@ function env(overrides: Partial<Env> = {}): Env {
     COGNEE_TENANT_ID: 'tenant-abc123',
     COGNEE_REGION: 'eu',
     GEMINI_API_KEY: 'test-key',
-    GEMINI_MODEL: 'gemini-3-pro-preview',
+    GEMINI_MODEL: 'gemini-3-flash-preview',
     GEMINI_EMBEDDING_MODEL: 'gemini-embedding-001',
     LANGFUSE_BASE_URL: 'https://cloud.langfuse.com',
     LANGFUSE_PUBLIC_KEY: 'pk-test',

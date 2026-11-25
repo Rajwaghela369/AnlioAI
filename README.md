@@ -39,6 +39,8 @@ region is not visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | --- | --- |
 | `npm run dev` | Next.js dev server |
 | `npm run check:infra` | Step 1 gate: environment, EU regions, all service pings |
+| `npm run gen:key` | Writes a fresh 32-byte `SESSION_MASTER_KEY` into `.env` |
+| `npm run models` | Gemini models this key can call (`-- --probe` to actually call them) |
 | `npm test` | Vitest |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
@@ -68,6 +70,26 @@ worker/                   Node worker: long jobs, hourly sweeper (from step 3)
   Conversation content belongs in Langfuse traces, not logs.
 - **Credentials are encrypted with the session ID and field name as AAD**, so a
   ciphertext cannot be moved to another row or column and still decrypt.
+
+## Things that bit us, so they stay written down
+
+- **`SESSION_MASTER_KEY` must decode to exactly 32 bytes.** Copying it through
+  a terminal loses the base64 padding. Use `npm run gen:key`, which writes the
+  value into the env file directly.
+- **Gemini's ListModels lies.** A model can be advertised and still answer 404
+  ("no longer available to new users") or 429 ("high demand"). `npm run models
+  -- --probe` is the only reliable answer. `gemini-3-flash-preview` is the
+  lowest version this key can call; it is a preview model, so expect to move it.
+- **The Gemini SDK defaults to API version `v1`,** where the 3.x flash family
+  is not exposed. `clientForKey` pins `v1beta`.
+- **Langfuse needs SDK v6.** The v3 ingestion endpoint was switched off on
+  Langfuse Cloud on 19 Nov 2026 and returns 410 for traces. v6 exports through
+  OpenTelemetry, so the span processor must be registered before any
+  observation is created.
+- **A Langfuse trace write cannot fail loudly** — the SDK swallows its own
+  errors by design. `check:infra` therefore verifies credentials with a *read*
+  against the public API, and checks the ingestion path separately with a real
+  flushed trace.
 
 ## Known issues
 

@@ -72,6 +72,10 @@ model Session {
   /// Seven days from creation, set by the database so no caller can extend it.
   expiresAt DateTime @default(dbgenerated("now() + interval '7 days'")) @map("expires_at") @db.Timestamptz(6)
   endReason SessionEndReason? @map("end_reason")
+  /// When the sweeper last took this session for deletion. Together with
+  /// `deletion_steps.attempts` it decides when another sweeper may take it
+  /// over, so a worker that dies mid-job does not strand a session forever.
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(6)
 
   dataSource         DataSourceMode? @map("data_source")
   notionWorkspaceId  String?         @map("notion_workspace_id")

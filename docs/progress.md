@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md) and
 does not change here — this file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 1 · steps 1–2 done, step 3 next.
+**Now:** Phase 1 · steps 1–3 done, steps 4 and 5 next (parallel).
 
 ---
 
@@ -21,9 +21,9 @@ decided along the way, and what is still open.
 | --- | --- | --- |
 | 1 | Repo and infrastructure | **done** |
 | 2 | Session service on Neon | **done** |
-| 3 | Deletion job and hourly sweeper | next |
-| 4 | Notion mode — OAuth and NordHaus seed | open |
-| 5 | Supabase mode — `support` schema and read-only role | open |
+| 3 | Deletion job and hourly sweeper | **done** |
+| 4 | Notion mode — OAuth and NordHaus seed | next |
+| 5 | Supabase mode — `support` schema and read-only role | next |
 | 6 | Sync into Cognee with typed models | open |
 | 7 | Photo and document image set (Should) | open |
 
@@ -59,6 +59,33 @@ resource register.
 - 27 tests, run against real Neon — a mock could not show that rows survive a
   round trip through Postgres. Each test deletes its own sessions.
 
+### Step 3 — Deletion job and hourly sweeper ✅
+
+The nine ordered steps from the plan, the sweeper, and the worker.
+
+- **One rule shapes the file:** a step may report `skipped` only when a *read*
+  proved there was nothing to do — never on a 404, never on an error, never
+  because a capability is missing. A step that passes while data remains would
+  make the receipt a lie, which is worse than a visible failure.
+- Outside services arrive through injected adapters. Notion, uploads and
+  checkpoints are not wired yet, so their defaults **throw** — but only if
+  something of that kind is actually registered. An empty register is a read,
+  so skipping on it is honest.
+- Failure stops at the step, records the error and attempt count, and leaves
+  the rest `pending`; a resumed run does not redo finished steps. After
+  `MAX_ATTEMPTS` the session becomes `deletion_failed`.
+- Receipt and session deletion happen in one transaction. A receipt without a
+  deleted session, or a deleted session without a receipt, are each a lie of a
+  different kind.
+- Sweeper claims with `select … for update skip locked`, plus a 5-minute claim
+  lease so a worker that dies between claiming and its first recorded step does
+  not strand the session.
+- `worker/index.ts` runs the sweep hourly via node-cron, with overlap
+  protection and graceful shutdown. `npm run sweep` runs one pass and exits.
+- 43 tests. **Verified end to end against real services:** a session with a
+  real Cognee dataset and a real Langfuse trace deleted to a receipt, with the
+  session row, resources, step rows, dataset and traces all gone.
+
 ---
 
 ## Decisions
@@ -67,6 +94,12 @@ Choices that are not obvious from the code, and why.
 
 | Decision | Why |
 | --- | --- |
+| `@prisma/adapter-pg`, not the Neon HTTP driver | `for update skip locked` only means something inside a real transaction on a real connection. Over HTTP each statement is its own implicit transaction and the lock is released immediately. |
+| A 5-minute claim lease (`claimed_at`) | Without it, a `deleting` session with no step rows yet reads as "due" and a second sweeper re-claims it — which is what the concurrency test actually caught, before any locking was involved. |
+| Deletion adapters are injected and throw by default | The steps for Notion, uploads and checkpoints cannot work until later phases. Throwing when such a resource exists is the only honest option; silently skipping would leave data behind under a receipt claiming erasure. |
+| Cognee deletion resolves name → id and reads back | `DELETE /api/v1/datasets/{id}` takes a UUID, not a name. Absence is decided by the listing, so a 404 is never mistaken for "already gone". |
+| The Langfuse step trusts the acknowledged DELETE | Langfuse deletes asynchronously and its read API lags by minutes — a read-back would fail legitimate deletions. Measured: still listed immediately after, gone ~10s later. |
+| `sslmode=verify-full` in the connection strings | `pg` warns that `require` is currently an alias for `verify-full` and will weaken in v9. Pinning keeps today's behaviour when that changes. |
 | Prisma, not Drizzle | Chosen by Raj mid-step-2. Schema, migration and client swapped before any Drizzle code existed beyond the connection file. |
 | Prisma enums rather than the plan's `text` + `check` | Same constraint, but the generated client types it, so an invalid status cannot be written from code. |
 | `DIRECT_URL` for migrations | Neon's pooled endpoint is PgBouncer in transaction mode; Migrate needs session-level statements and advisory locks. |
@@ -89,10 +122,13 @@ Choices that are not obvious from the code, and why.
 
 ## Open questions
 
-- **Cognee dataset delete route** is unverified. `deleteDataset` guesses
-  `DELETE /api/v1/datasets/<name>`; it must be confirmed against the tenant's
-  own `/docs` before the deletion job depends on it. A 404 has to fail the step
-  loudly, not read as "already gone".
+- ~~**Cognee dataset delete route** unverified.~~ Resolved in step 3: verified
+  against the tenant's OpenAPI and round-tripped live. It also exposed two more
+  bugs — `/api/v1/add` takes `data`, not `raw_data`, and `/api/v1/search` wants
+  `searchType`, not `search_type`.
+- **The Langfuse step cannot confirm its own work.** Deletion is asynchronous
+  and the read API lags, so the step trusts the acknowledged DELETE. If a
+  deletion were silently dropped server-side, nothing here would notice.
 - **Embedding dimensions must match** between the Cognee workspace and
   `gemini-embedding-001` (3072 here). Changing it later needs a prune of the
   vector store.
@@ -110,3 +146,4 @@ Choices that are not obvious from the code, and why.
 | --- | --- |
 | 2026-11-25 | Repo scaffolded, step 1 built, `check:infra` green 7/7. Langfuse migrated v3 → v6 after finding v3 ingestion dead. Docker/self-hosted Cognee removed in favour of Cognee Cloud. |
 | 2026-11-25 | Step 2: Drizzle swapped for Prisma 7, four tables migrated onto Neon, session service and resource register built. 27 tests green. |
+| 2026-11-25 | Step 3: deletion job, sweeper and worker. Switched to the pg adapter after the concurrency test exposed that Neon HTTP cannot hold a transaction. Verified a real session deleting Cognee and Langfuse data end to end. 43 tests green. |

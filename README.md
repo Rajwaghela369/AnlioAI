@@ -4,7 +4,8 @@ An adaptable customer support agent that any business can set up from its own
 data. It remembers every customer, follows the business's rules, hands
 sensitive work to people, and can explain every decision it made.
 
-**Status:** Phase 1 steps 1–2 complete — infrastructure and the session service.
+**Status:** Phase 1 steps 1–3 complete — infrastructure, the session service,
+and erasure (deletion job + hourly sweeper).
 Tracking lives in [docs/progress.md](docs/progress.md); the full plan is
 [docs/mvp-project-plan.md](docs/mvp-project-plan.md).
 
@@ -96,6 +97,8 @@ region is not visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | Command | Does |
 | --- | --- |
 | `npm run dev` | Next.js dev server |
+| `npm run worker` | Node worker: hourly sweeper and long jobs |
+| `npm run sweep` | One sweep, then exit |
 | `npm run check:infra` | Step 1 gate: environment, EU regions, all service pings |
 | `npm run gen:key` | Writes a fresh 32-byte `SESSION_MASTER_KEY` into `.env` |
 | `npm run models` | Gemini models this key can call (`-- --probe` to actually call them) |
@@ -118,12 +121,12 @@ src/lib/crypto/           AES-256-GCM for session credentials
 prisma/                   Prisma schema and migrations
 src/generated/prisma/     generated Prisma client (gitignored)
 src/lib/db/               Neon + Prisma client
-src/lib/session/          session service and resource register
+src/lib/session/          session service, resource register, deletion, sweeper
+worker/                   Node worker entry point
 src/lib/cognee/           Cognee Cloud HTTP client
 src/lib/llm/              Gemini (platform key now, per-session keys from Phase 3)
 src/lib/observability/    Langfuse
 scripts/                  one-off and gate scripts
-worker/                   Node worker: long jobs, hourly sweeper (from step 3)
 ```
 
 ## Conventions
@@ -138,6 +141,9 @@ worker/                   Node worker: long jobs, hourly sweeper (from step 3)
 - **Register every resource a session creates, as you create it.** An
   unregistered resource cannot be deleted later, which would quietly break the
   deletion receipt's promise.
+- **A deletion step may only report `skipped` when a read proved there was
+  nothing to do.** Not on a 404, not on an error, not because the adapter is
+  missing. A step that passes while data remains makes the receipt a lie.
 - **Migrations use `DIRECT_URL`,** the unpooled Neon host. `prisma.config.ts`
   is the one place that reads `process.env` directly: it runs in the CLI,
   before the app's env module exists.

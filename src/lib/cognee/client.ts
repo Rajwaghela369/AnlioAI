@@ -73,13 +73,21 @@ export async function pingCognee(): Promise<{ reachable: true; health: unknown }
 }
 
 /**
- * Add text to a dataset. `/api/v1/add` takes multipart form data: `raw_data`
+ * Add text to a dataset. `/api/v1/add` takes multipart form data: `data`
  * carries the content, `datasetName` the target. The sync job calls this with
  * one typed entity document at a time.
  */
-export async function addText(params: { dataset: string; text: string }): Promise<void> {
+export async function addText(params: {
+  dataset: string;
+  text: string;
+  filename?: string;
+}): Promise<void> {
   const form = new FormData();
-  form.append('raw_data', params.text);
+  form.append(
+    'data',
+    new Blob([params.text], { type: 'text/plain' }),
+    params.filename ?? 'document.txt',
+  );
   form.append('datasetName', params.dataset);
 
   await request('/api/v1/add', { method: 'POST', body: form, timeoutMs: 60_000 });
@@ -104,21 +112,55 @@ export async function search(params: {
     method: 'POST',
     body: JSON.stringify({
       query: params.query,
-      search_type: params.searchType ?? 'GRAPH_COMPLETION',
+      searchType: params.searchType ?? 'GRAPH_COMPLETION',
       datasets: [params.dataset],
     }),
     timeoutMs: 120_000,
   });
 }
 
+export type CogneeDataset = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string | null;
+  ownerId: string;
+};
+
+/** Every dataset in the tenant. The deletion step uses this to resolve a name. */
+export async function listDatasets(): Promise<CogneeDataset[]> {
+  return request<CogneeDataset[]>('/api/v1/datasets/', { method: 'GET', timeoutMs: 20_000 });
+}
+
+export async function findDataset(name: string): Promise<CogneeDataset | undefined> {
+  return (await listDatasets()).find((d) => d.name === name);
+}
+
 /**
- * Called by the deletion job's Cognee step. Must be safe to repeat.
+ * Deletes a dataset by name, for the deletion job's Cognee step.
  *
- * TODO(step 3): confirm the delete route against the tenant's own /docs before
- * the deletion job depends on it. A 404 must fail the step loudly, not be read
- * as "already gone" — a silently skipped step would leave a visitor's memory
- * behind and break the deletion receipt's promise.
+ * `DELETE /api/v1/datasets/{dataset_id}` takes the dataset's UUID, not its
+ * name, so the name is resolved against the listing first. Absence is decided
+ * by that listing — not by a 404 from the delete call, which could equally
+ * mean a wrong path or a changed route. Reading a 404 as "already gone" would
+ * let the step pass while a visitor's memory stayed behind, and the receipt
+ * would claim it was erased.
+ *
+ * Returns what happened, so the step records `done` or `skipped` honestly.
  */
-export async function deleteDataset(dataset: string): Promise<void> {
-  await request(`/api/v1/datasets/${encodeURIComponent(dataset)}`, { method: 'DELETE' });
+export async function deleteDatasetByName(name: string): Promise<'deleted' | 'absent'> {
+  const dataset = await findDataset(name);
+  if (!dataset) return 'absent';
+
+  await request(`/api/v1/datasets/${encodeURIComponent(dataset.id)}`, {
+    method: 'DELETE',
+    timeoutMs: 60_000,
+  });
+
+  // Confirm it is gone rather than trusting the status code.
+  if (await findDataset(name)) {
+    throw new CogneeError(`Dataset "${name}" still present after delete`);
+  }
+
+  return 'deleted';
 }

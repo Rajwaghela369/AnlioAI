@@ -15,6 +15,7 @@
     "check:infra": "tsx scripts/check-infra.ts",
     "gen:key": "tsx scripts/gen-master-key.ts",
     "models": "tsx scripts/list-models.ts",
+    "notion:schema": "tsx scripts/notion-schema.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -26,6 +27,7 @@
     "@langfuse/otel": "^6.1.1",
     "@langfuse/tracing": "^6.1.1",
     "@neondatabase/serverless": "^1.2.1",
+    "@notionhq/client": "^5.32.0",
     "@opentelemetry/sdk-node": "^0.223.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -38,6 +40,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/node-cron": "^3.0.11",

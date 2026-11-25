@@ -17,6 +17,7 @@
     "models": "tsx scripts/list-models.ts",
     "notion:schema": "tsx scripts/notion-schema.ts",
     "notion:verify": "tsx scripts/notion-verify.ts",
+    "seed:nordhaus": "tsx scripts/seed-nordhaus.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

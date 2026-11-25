@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md) and
 does not change here — this file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 1 · steps 1–3 done, steps 4 and 5 next (parallel).
+**Now:** Phase 1 · steps 1–4 done, step 5 next (Supabase mode).
 
 ---
 
@@ -22,7 +22,7 @@ decided along the way, and what is still open.
 | 1 | Repo and infrastructure | **done** |
 | 2 | Session service on Neon | **done** |
 | 3 | Deletion job and hourly sweeper | **done** |
-| 4 | Notion mode — OAuth and NordHaus seed | next |
+| 4 | Notion mode — concept map and NordHaus seed | **done** |
 | 5 | Supabase mode — `support` schema and read-only role | next |
 | 6 | Sync into Cognee with typed models | open |
 | 7 | Photo and document image set (Should) | open |
@@ -86,6 +86,34 @@ The nine ordered steps from the plan, the sweeper, and the worker.
   real Cognee dataset and a real Langfuse trace deleted to a receipt, with the
   session row, resources, step rows, dataset and traces all gone.
 
+### Step 4 — Notion mode ✅
+
+**Scope change:** OAuth is not part of this step. The NordHaus workspace is
+ours and already exists, so Phase 1 uses an internal integration token. OAuth
+only matters when a client business connects its own workspace, which is Phase
+5's "Connect and Discover". `clientForToken` is already the shape that path
+will use. The plan lists OAuth as a Phase 1 Must; this is a deliberate
+deviation.
+
+- Notion client paced to 3 req/s with retries on 429 (honouring `Retry-After`),
+  5xx and conflicts.
+- `NORDHAUS` concept map: the only place in the codebase that names a Notion
+  data source or property. `npm run notion:verify` compares it against the live
+  workspace and reports every mismatch, because Notion silently ignores an
+  unknown property on a create — without the check a renamed field would give
+  rows with quietly empty columns instead of an error.
+- `npm run seed:nordhaus` — deterministic (seeded faker), idempotent (matched
+  on business key), honest (per-concept created/updated counts), with
+  `--dry-run` and `--small`.
+- **Seeded live:** 50 customers, 20 products, 200 orders, 2 policy versions,
+  60 tickets, 112 availability slots. Re-running updates all 332 and creates
+  none.
+- Two policy versions on purpose: a decision has to cite the version that
+  applied at the time, which cannot be tested against one version.
+- Notion deletion adapters wired, so `revoke_notion` and `notion_pages` no
+  longer throw.
+- 48 tests, including page archival against the real workspace.
+
 ---
 
 ## Decisions
@@ -94,6 +122,12 @@ Choices that are not obvious from the code, and why.
 
 | Decision | Why |
 | --- | --- |
+| Internal integration token for NordHaus, OAuth deferred to Phase 5 | The workspace is ours and exists. OAuth is for a client business connecting its own workspace. Raj's call, and it matches where the plan actually uses it. |
+| The SDK's default API version (2025-09-03) | The pinned `2022-06-28` predates data sources. A database's ID and its data source's ID differ here; relations point at the data source and a new page's parent is the data source. |
+| `NORDHAUS` is the only place naming Notion databases or properties | A rename becomes one edit plus one failing check, rather than a silent write to nowhere. |
+| The seed verifies the schema before writing anything | Notion ignores unknown properties on a create, so seeding against a renamed field would silently produce empty columns and look successful. |
+| Page deletion reads state before archiving | Notion refuses to archive an already-archived page with an error, not a 404 — so a retry, which always happens, would fail on a page already in the wanted state. |
+| `revokeNotionToken` throws without OAuth credentials | A stored token that cannot be revoked must not pass as done while it stays valid. No session holds one until Phase 5. |
 | `@prisma/adapter-pg`, not the Neon HTTP driver | `for update skip locked` only means something inside a real transaction on a real connection. Over HTTP each statement is its own implicit transaction and the lock is released immediately. |
 | A 5-minute claim lease (`claimed_at`) | Without it, a `deleting` session with no step rows yet reads as "due" and a second sweeper re-claims it — which is what the concurrency test actually caught, before any locking was involved. |
 | Deletion adapters are injected and throw by default | The steps for Notion, uploads and checkpoints cannot work until later phases. Throwing when such a resource exists is the only honest option; silently skipping would leave data behind under a receipt claiming erasure. |
@@ -134,6 +168,15 @@ Choices that are not obvious from the code, and why.
   vector store.
 - **`gemini-3-flash-preview` is a preview model** and will be retired. Phase 6's
   golden tests want a pinned stable version.
+- **The integration can see two unrelated databases** — "DealPilot Work Items"
+  (8 rows) and "People" (2 rows) — which belong to another project in the same
+  workspace. They are excluded because the concept map addresses data sources
+  by ID rather than taking whatever is visible, but the integration's access is
+  wider than this project needs.
+- **Notion has no hard delete through the API.** `archived: true` moves a page
+  to the workspace trash, which Notion empties after 30 days. That is the
+  strongest available action, so the deletion receipt means "trashed", not
+  "bytes gone".
 - **Per-session Gemini keys are not exercised yet.** Step 1 runs on the platform
   key from the environment; the per-session path (`clientForKey`) first runs in
   Phase 3.
@@ -146,4 +189,5 @@ Choices that are not obvious from the code, and why.
 | --- | --- |
 | 2026-11-25 | Repo scaffolded, step 1 built, `check:infra` green 7/7. Langfuse migrated v3 → v6 after finding v3 ingestion dead. Docker/self-hosted Cognee removed in favour of Cognee Cloud. |
 | 2026-11-25 | Step 2: Drizzle swapped for Prisma 7, four tables migrated onto Neon, session service and resource register built. 27 tests green. |
+| 2026-11-25 | Step 4: Notion client, concept map with live verification, NordHaus seeded (332 rows), Notion deletion adapters wired. 48 tests green. |
 | 2026-11-25 | Step 3: deletion job, sweeper and worker. Switched to the pg adapter after the concurrency test exposed that Neon HTTP cannot hold a transaction. Verified a real session deleting Cognee and Langfuse data end to end. 43 tests green. |

@@ -270,17 +270,34 @@ describe('failure and resumption', () => {
   });
 });
 
-describe('adapters that are not wired yet', () => {
-  it('fails loudly rather than skipping a resource it cannot remove', async () => {
+describe('refusing to skip what it cannot remove', () => {
+  it('fails loudly when a stored Notion token cannot be revoked', async () => {
+    // The session holds an OAuth-shaped token but no OAuth credentials exist
+    // to revoke it with (they arrive in Phase 5). Passing the step would leave
+    // a live token behind under a receipt claiming erasure.
     const s = await newSession();
-    await registerResource(s.id, 'notion_page', 'page-real');
-    await getDb().session.update({ where: { id: s.id }, data: { deleteNotionPages: true } });
     await requestDeletion(s.id, 'user_request');
 
     const result = await runDeletion(s.id, defaultAdapters);
 
     expect(result.status).toBe('deletion_failed');
     expect(result.failedStep).toBe('revoke_notion');
+    expect(result.error).toMatch(/cannot be revoked/);
+  });
+
+  it('fails loudly on a resource kind with no adapter at all', async () => {
+    const s = await newSession({ notionToken: undefined });
+    await registerResource(s.id, 'upload', 'uploads/orphan.png');
+    await requestDeletion(s.id, 'user_request');
+
+    const result = await runDeletion(s.id, {
+      ...defaultAdapters,
+      deleteCogneeDataset: vi.fn(async () => 'absent' as const),
+      deleteLangfuseTraces: vi.fn(async () => 0),
+    });
+
+    expect(result.status).toBe('deletion_failed');
+    expect(result.failedStep).toBe('uploads');
     expect(result.error).toMatch(/no adapter is wired yet/);
   });
 

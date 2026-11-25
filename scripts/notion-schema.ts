@@ -13,7 +13,7 @@ import 'dotenv/config';
 import { writeFileSync } from 'node:fs';
 
 import { getEnv } from '../src/lib/config/env';
-import { collectAll, getPlatformNotion, notionCall } from '../src/lib/notion/client';
+import { collectAll, getPlatformNotion } from '../src/lib/notion/client';
 
 type PropertyInfo = {
   type: string;

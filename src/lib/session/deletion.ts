@@ -1,4 +1,5 @@
 import { deleteDatasetByName } from '@/lib/cognee/client';
+import { deleteNotionPage, revokeNotionToken } from '@/lib/notion/deletion';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
 import { deleteSessionTraces } from '@/lib/observability/langfuse';
@@ -65,9 +66,9 @@ export function retryDueAfterMs(attempts: number): number {
  * services, and so the steps that need capabilities we do not have yet fail
  * loudly rather than quietly.
  *
- * `notion` and `uploads` arrive in step 4 and later. Until then their default
+ * Uploads and checkpoints arrive in later phases. Until then their default
  * implementations throw — but only if something of that kind is actually
- * registered. A session that never created a Notion page skips the step on the
+ * registered. A session that never created an upload skips the step on the
  * strength of an empty register, which is a read, not an assumption.
  */
 export type DeletionAdapters = {
@@ -87,8 +88,8 @@ function notYet(what: string): never {
 }
 
 export const defaultAdapters: DeletionAdapters = {
-  revokeNotionToken: () => notYet('A Notion token'),
-  deleteNotionPage: () => notYet('A Notion page'),
+  revokeNotionToken,
+  deleteNotionPage,
   deleteUpload: () => notYet('An upload'),
   deleteCogneeDataset: (name) => deleteDatasetByName(name),
   deleteCheckpointThread: async (threadId) => {

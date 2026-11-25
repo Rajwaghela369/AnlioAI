@@ -4,8 +4,9 @@ An adaptable customer support agent that any business can set up from its own
 data. It remembers every customer, follows the business's rules, hands
 sensitive work to people, and can explain every decision it made.
 
-**Status:** Phase 1 steps 1–3 complete — infrastructure, the session service,
-and erasure (deletion job + hourly sweeper).
+**Status:** Phase 1 steps 1–4 complete — infrastructure, the session service,
+erasure (deletion job + hourly sweeper), and Notion mode with the NordHaus
+demo data seeded.
 Tracking lives in [docs/progress.md](docs/progress.md); the full plan is
 [docs/mvp-project-plan.md](docs/mvp-project-plan.md).
 
@@ -86,6 +87,7 @@ embeddings) and Langfuse. It must pass before step 2 starts.
 | Neon Postgres | EU region (`eu-central-1`, `eu-west-2`, `eu-west-3`) — the region is in the host name. Our own database; holds session management only, never business records. Needs both the pooled URL (`DATABASE_URL`) and the unpooled one (`DIRECT_URL`, the same string without `-pooler`). |
 | Cognee Cloud | EU workspace. Copy **API base URL**, **Tenant ID** and an API key from Connect → API Keys. Configure Gemini as both the LLM and the embedding provider in the workspace. |
 | Google Gemini | One API key (Google AI Studio). Used by our code and by the Cognee workspace. |
+| Notion | Internal integration (notion.so/my-integrations), with the "NordHaus Support System" page shared with it — the API returns 404 for pages it cannot see. |
 | Langfuse | EU region: `https://cloud.langfuse.com`. |
 
 Region choice is a one-way door for all four, so `ENFORCE_EU_REGIONS=true`
@@ -102,6 +104,9 @@ region is not visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | `npm run check:infra` | Step 1 gate: environment, EU regions, all service pings |
 | `npm run gen:key` | Writes a fresh 32-byte `SESSION_MASTER_KEY` into `.env` |
 | `npm run models` | Gemini models this key can call (`-- --probe` to actually call them) |
+| `npm run notion:schema` | Read the live Notion workspace (`-- --write` saves it) |
+| `npm run notion:verify` | Check the concept map against the live workspace |
+| `npm run seed:nordhaus` | Seed the demo data (`-- --dry-run`, `-- --small`) |
 | `npm test` | Vitest |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
@@ -125,6 +130,7 @@ src/lib/session/          session service, resource register, deletion, sweeper
 worker/                   Node worker entry point
 src/lib/cognee/           Cognee Cloud HTTP client
 src/lib/llm/              Gemini (platform key now, per-session keys from Phase 3)
+src/lib/notion/           Notion client, NordHaus concept map, seed, deletion
 src/lib/observability/    Langfuse
 scripts/                  one-off and gate scripts
 ```

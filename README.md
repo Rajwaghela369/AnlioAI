@@ -52,7 +52,7 @@ Hosted on Render (Frankfurt).
 ```bash
 npm install
 cp .env.example .env         # Next.js, worker and scripts
-# fill both in, then:
+# fill it in, then:
 npm run check:infra
 ```
 

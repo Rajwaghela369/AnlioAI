@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–3 and 4a built; Raj is trying 4a in the browser.
-Next: 4b (designer chat with tools and undo).
+**Now:** Phase 2 parts 0–4b built; Raj is trying the designer chat.
+Next: 4c (compile for Cognee), then part 5 (Preview the brain).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -166,7 +166,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 1 | Login | **built**, to be tried by Raj |
 | 2 | Connect Supabase | **built**, to be tried by Raj |
 | 3 | Describe the business | **built**, to be tried by Raj |
-| 4 | Ontology Designer | 4a **built** (draft + diagram), to be tried by Raj; 4b chat, 4c Cognee compile open |
+| 4 | Ontology Designer | 4a tried by Raj; 4b **built** (designer chat, undo), to be tried by Raj; 4c Cognee compile open |
 | 5 | Preview the brain | open |
 | 6 | Notion and back office | open |
 | 7 | Review, build, ready | open |
@@ -196,8 +196,8 @@ the backend while Codex builds the screen → connect, click through once, commi
 
 ### Part 4 — Ontology Designer
 - [x] First draft (4a): structure from the database in code (`ontology/skeleton.ts`), names/roles/descriptions from one AI call (`draft-agent.ts`), merged so the AI cannot add tables or columns (`merge.ts`), checked in plain words (`validate.ts`); React Flow + dagre diagram with privacy markers
-- [ ] Designer agent with tools only: add/rename/remove type, set role, add/remove field, set privacy, add/remove relation; each with an explanation
-- [ ] Chat screen + live React Flow diagram; undo
+- [x] Designer agent (4b) with tools only (`ontology/edit.ts` + `designer-agent.ts`): rename/add/remove type, role, description, add/remove/rename field, privacy, add/remove/rename link, business; refused edits come back as "Not done"; step-1 sensitive flags cannot be lowered
+- [x] Chat screen + live React Flow diagram; undo (20 versions; recreate is undoable too)
 - [x] Validation errors shown in plain words; limit ≤ 15 types; step-1 sensitive flags must stay sensitive
 - [ ] Compile for Cognee (`graphModel`, ontology file) behind a switch
 
@@ -321,3 +321,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 part 3: Describe your business (PDF text, LangChain `createAgent` with structured output, Langfuse tracing in the Next app). |
 | 2026-12-02 | Agents switched from Gemini to OpenAI (`gpt-5.4-mini`, Responses API, low reasoning) through LangChain: `gemini-3-flash-preview` answered 503 or not at all in about half the runs; OpenAI drafts the brief in ~4 s. No-credit errors fail fast (`quota_exhausted`). |
 | 2026-12-02 | Phase 2 part 4a: ontology first draft (database structure in code, AI names/roles only, merged and validated) and diagram. Shared `structuredAgent` runner for one-shot structured AI calls. |
+| 2026-12-02 | Phase 2 part 4b: designer chat agent editing the ontology only through checked edit functions, undo history, chat kept in the draft. Shared `withRetries` for agent runs. |

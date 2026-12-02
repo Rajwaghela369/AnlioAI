@@ -1,7 +1,6 @@
 import { MAX_TYPES } from '@/lib/onboarding/ontology-types';
 import type { ColumnFlag } from '@/lib/onboarding/supabase-types';
-import type { DiscoveredSchema } from '@/lib/supabase/discovery';
-import { checkOntologyAgainstSchema } from './check';
+import { checkOntologyAgainstSchema, type SchemaNames } from './check';
 import { ontologySchema, type Ontology } from './schema';
 
 const FRIENDLY: Record<string, string> = {
@@ -16,7 +15,7 @@ const FRIENDLY: Record<string, string> = {
 /** Every problem in plain words; an empty list means the map can be used. */
 export function validateOntology(
   ontology: Ontology,
-  schema: DiscoveredSchema,
+  schema: SchemaNames,
   flags: Record<string, ColumnFlag>,
 ): string[] {
   const issues: string[] = [];

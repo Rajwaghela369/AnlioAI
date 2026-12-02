@@ -1,8 +1,10 @@
-import type { DiscoveredSchema } from '@/lib/supabase/discovery';
 import type { Ontology } from './schema';
 
+/** Just the table and column names; a discovered schema or the step-1 draft both fit. */
+export type SchemaNames = { tables: { name: string; columns: { name: string }[] }[] };
+
 /** Problems that would stop the engine reading this ontology from this database. */
-export function checkOntologyAgainstSchema(ontology: Ontology, schema: DiscoveredSchema): string[] {
+export function checkOntologyAgainstSchema(ontology: Ontology, schema: SchemaNames): string[] {
   const tables = new Map(schema.tables.map((t) => [t.name, new Set(t.columns.map((c) => c.name))]));
   const types = new Map(ontology.types.map((t) => [t.name, t]));
   const problems: string[] = [];

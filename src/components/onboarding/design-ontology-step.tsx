@@ -1,13 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Undo2 } from 'lucide-react';
+import { DesignerChat } from './designer-chat';
 import { OntologyDiagram } from './ontology-diagram';
 import { ontologySchema, type Field, type Ontology } from '@/lib/ontology/schema';
-import type { DesignOntologyView, OntologyDraft } from '@/lib/onboarding/ontology-types';
+import {
+  type ChatTurn,
+  type DesignOntologyView,
+  type OntologyDraft,
+} from '@/lib/onboarding/ontology-types';
 
 type Props = { view: DesignOntologyView };
 
@@ -15,11 +21,27 @@ export function DesignOntologyStep({ view }: Props) {
   const [draft, setDraft] = useState<OntologyDraft | null>(view.draft);
   const [selected, setSelected] = useState('');
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    'create' | 'chat' | 'undo' | 'continue' | null
+  >(null);
+  const [errorScope, setErrorScope] = useState<'chat' | 'screen'>('screen');
+  const [activeTab, setActiveTab] = useState<'chat' | 'details'>('chat');
+  const [updated, setUpdated] = useState(false);
+
+  const pending = pendingAction !== null;
+
+  useEffect(() => {
+    if (!updated) {
+      return;
+    }
+    const timeout = window.setTimeout(() => setUpdated(false), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [updated]);
 
   async function createDraft() {
     setError('');
-    setPending(true);
+    setErrorScope('screen');
+    setPendingAction('create');
     try {
       const response = await fetch('/api/onboarding/ontology/draft', { method: 'POST' });
       if (!response.ok) {
@@ -38,13 +60,14 @@ export function DesignOntologyStep({ view }: Props) {
     } catch {
       setError('We could not reach the ontology service. Check your connection and try again.');
     } finally {
-      setPending(false);
+      setPendingAction(null);
     }
   }
 
   async function continueSetup() {
     setError('');
-    setPending(true);
+    setErrorScope('screen');
+    setPendingAction('continue');
     try {
       const response = await fetch('/api/onboarding/ontology/continue', { method: 'POST' });
       if (!response.ok) {
@@ -60,7 +83,64 @@ export function DesignOntologyStep({ view }: Props) {
     } catch {
       setError('We could not save this step. Check your connection and try again.');
     } finally {
-      setPending(false);
+      setPendingAction(null);
+    }
+  }
+
+  async function sendChat(message: string): Promise<boolean> {
+    setError('');
+    setErrorScope('chat');
+    setPendingAction('chat');
+    try {
+      const response = await fetch('/api/onboarding/ontology/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      if (!response.ok) {
+        setError(
+          await responseError(response, 'The designer could not make that change. Try again.'),
+        );
+        return false;
+      }
+      const result = parseChatResponse(await response.json());
+      if (!result) {
+        setError('The designer returned an unexpected response. Try again.');
+        return false;
+      }
+      setDraft(result.draft);
+      setSelected('');
+      setUpdated(result.changed);
+      return true;
+    } catch {
+      setError('We could not reach the designer. Check your connection and try again.');
+      return false;
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
+  async function undo() {
+    setError('');
+    setErrorScope('screen');
+    setPendingAction('undo');
+    try {
+      const response = await fetch('/api/onboarding/ontology/undo', { method: 'POST' });
+      if (!response.ok) {
+        setError(await responseError(response, 'We could not undo the last change. Try again.'));
+        return;
+      }
+      const parsed = parseDraft(await response.json());
+      if (!parsed) {
+        setError('The ontology service returned an unexpected draft. Try again.');
+        return;
+      }
+      setDraft(parsed);
+      setSelected('');
+    } catch {
+      setError('We could not reach the ontology service. Check your connection and try again.');
+    } finally {
+      setPendingAction(null);
     }
   }
 
@@ -100,9 +180,41 @@ export function DesignOntologyStep({ view }: Props) {
               <OntologyDiagram
                 ontology={draft.ontology}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={(name) => {
+                  setSelected(name);
+                  setActiveTab('details');
+                }}
               />
-              <OntologyDetails ontology={draft.ontology} selectedType={selectedType} />
+              <div className="min-w-0">
+                <div className="mb-3 grid grid-cols-2 rounded-lg border bg-muted/30 p-1">
+                  {(['chat', 'details'] as const).map((tab) => (
+                    <button
+                      className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                        activeTab === tab
+                          ? 'bg-background shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      key={tab}
+                      type="button"
+                      onClick={() => setActiveTab(tab)}
+                    >
+                      {tab === 'chat' ? 'Chat' : 'Details'}
+                    </button>
+                  ))}
+                </div>
+                {updated ? <Badge className="mb-3">Map updated</Badge> : null}
+                {activeTab === 'chat' ? (
+                  <DesignerChat
+                    draft={draft}
+                    pending={pending}
+                    chatPending={pendingAction === 'chat'}
+                    error={errorScope === 'chat' ? error : undefined}
+                    onSend={sendChat}
+                  />
+                ) : (
+                  <OntologyDetails ontology={draft.ontology} selectedType={selectedType} />
+                )}
+              </div>
             </div>
             {draft.issues.length ? (
               <Alert variant="destructive">
@@ -118,30 +230,41 @@ export function DesignOntologyStep({ view }: Props) {
             ) : (
               <p className="text-sm text-emerald-700">The map checks out.</p>
             )}
-            {error ? (
+            {error && errorScope === 'screen' ? (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  if (window.confirm('Replace the current draft?')) void createDraft();
-                }}
-                disabled={pending}
-              >
-                {pending
-                  ? 'Reading your database and drafting… up to 30 seconds'
-                  : 'Recreate draft'}
-              </Button>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    if (window.confirm('Replace the current draft?')) void createDraft();
+                  }}
+                  disabled={pending}
+                >
+                  {pendingAction === 'create'
+                    ? 'Reading your database and drafting… up to 30 seconds'
+                    : 'Recreate draft'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void undo()}
+                  disabled={pending || draft.history.length === 0}
+                >
+                  <Undo2 />
+                  Undo ({draft.history.length})
+                </Button>
+              </div>
               <Button
                 type="button"
                 onClick={continueSetup}
                 disabled={Boolean(draft.issues.length) || pending}
               >
-                {pending ? 'Saving…' : 'Continue'}
+                {pendingAction === 'continue' ? 'Saving…' : 'Continue'}
               </Button>
             </div>
           </>
@@ -274,7 +397,62 @@ function parseDraft(value: unknown): OntologyDraft | null {
     ontology: parsedOntology.data,
     issues: value.issues,
     createdAt: 'createdAt' in value && typeof value.createdAt === 'string' ? value.createdAt : '',
+    history: parseHistory(value),
+    chat: parseChat(value),
   };
+}
+
+function parseHistory(value: object): Ontology[] {
+  if (!('history' in value)) {
+    return [];
+  }
+  if (!Array.isArray(value.history)) {
+    return [];
+  }
+  const history = value.history.map((item) => ontologySchema.safeParse(item));
+  return history.every((item) => item.success) ? history.map((item) => item.data) : [];
+}
+
+function parseChat(value: object): ChatTurn[] {
+  if (!('chat' in value)) {
+    return [];
+  }
+  if (!Array.isArray(value.chat)) {
+    return [];
+  }
+  const chat = value.chat.filter(isChatTurn);
+  return chat.length === value.chat.length ? chat : [];
+}
+
+function isChatTurn(value: unknown): value is ChatTurn {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'role' in value &&
+    (value.role === 'owner' || value.role === 'designer') &&
+    'text' in value &&
+    typeof value.text === 'string' &&
+    'at' in value &&
+    typeof value.at === 'string'
+  );
+}
+
+function parseChatResponse(
+  value: unknown,
+): { draft: OntologyDraft; reply: string; changed: boolean } | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('draft' in value) ||
+    !('reply' in value) ||
+    typeof value.reply !== 'string' ||
+    !('changed' in value) ||
+    typeof value.changed !== 'boolean'
+  ) {
+    return null;
+  }
+  const draft = parseDraft(value.draft);
+  return draft ? { draft, reply: value.reply, changed: value.changed } : null;
 }
 
 function isNextResponse(value: unknown): value is { next: string } {

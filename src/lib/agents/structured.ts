@@ -28,54 +28,72 @@ export function structuredAgent<S extends z.ZodObject>(task: StructuredTask<S>) 
   });
 
   /** Runs with retries, a time limit and stage logs (counts only, never the text). */
-  return async function run(
+  return function run(
     workspaceId: string,
     input: string,
     logFields: Record<string, number> = {},
   ): Promise<z.infer<S>> {
-    const started = Date.now();
-    const base = { workspace_id: workspaceId };
-    logger.info(`${task.name}.agent_started`, { ...base, chars: input.length, ...logFields });
-
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      try {
+    return withRetries(
+      task.name,
+      workspaceId,
+      { chars: input.length, ...logFields },
+      async (signal) => {
         const result = await agent.invoke(
           { messages: [{ role: 'user', content: input }] },
-          {
-            ...traced(`${task.name}-draft`, workspaceId),
-            recursionLimit: 6,
-            signal: AbortSignal.timeout(ATTEMPT_LIMIT_MS),
-          },
+          { ...traced(`${task.name}-draft`, workspaceId), recursionLimit: 6, signal },
         );
         // The answer is validated again here, so the loose generic typing is safe.
-        const output = task.schema.parse(
+        const value = task.schema.parse(
           (result as { structuredResponse?: unknown }).structuredResponse,
         );
-        logger.info(`${task.name}.agent_finished`, {
-          ...base,
-          ms: Date.now() - started,
-          attempt,
-          ...usageOf(result.messages),
-        });
-        return output;
-      } catch (error) {
-        const timedOut = isTimeout(error);
-        const busy = isBusyError(error);
-        logger.warn(`${task.name}.agent_attempt_failed`, {
-          ...base,
-          attempt,
-          ms: Date.now() - started,
-          reason: failureReason(error, timedOut, busy),
-        });
-        if (!(timedOut || busy) || attempt === ATTEMPTS) {
-          logger.error(`${task.name}.agent_failed`, { ...base, ms: Date.now() - started });
-          throw toUserError(timedOut, busy);
-        }
-        await new Promise((resolve) => setTimeout(resolve, PAUSE_MS[attempt - 1] ?? 5_000));
-      }
-    }
-    throw toUserError(false, false);
+        return { value, messages: result.messages };
+      },
+    );
   };
+}
+
+/**
+ * Runs one agent attempt at a time: retries when the model is busy or slow, logs each stage,
+ * and turns failures into plain HttpErrors. Each attempt must start from a clean state.
+ */
+export async function withRetries<T>(
+  name: string,
+  workspaceId: string,
+  logFields: Record<string, number>,
+  attempt: (signal: AbortSignal) => Promise<{ value: T; messages: BaseMessage[] }>,
+): Promise<T> {
+  const started = Date.now();
+  const base = { workspace_id: workspaceId };
+  logger.info(`${name}.agent_started`, { ...base, ...logFields });
+
+  for (let n = 1; n <= ATTEMPTS; n++) {
+    try {
+      const { value, messages } = await attempt(AbortSignal.timeout(ATTEMPT_LIMIT_MS));
+      logger.info(`${name}.agent_finished`, {
+        ...base,
+        ms: Date.now() - started,
+        attempt: n,
+        ...usageOf(messages),
+      });
+      return value;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      const timedOut = isTimeout(error);
+      const busy = isBusyError(error);
+      logger.warn(`${name}.agent_attempt_failed`, {
+        ...base,
+        attempt: n,
+        ms: Date.now() - started,
+        reason: failureReason(error, timedOut, busy),
+      });
+      if (!(timedOut || busy) || n === ATTEMPTS) {
+        logger.error(`${name}.agent_failed`, { ...base, ms: Date.now() - started });
+        throw toUserError(timedOut, busy);
+      }
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS[n - 1] ?? 5_000));
+    }
+  }
+  throw toUserError(false, false);
 }
 
 function failureReason(error: unknown, timedOut: boolean, busy: boolean): string {

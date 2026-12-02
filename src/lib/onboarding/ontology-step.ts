@@ -1,22 +1,35 @@
 import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
+import { runDesigner } from '@/lib/ontology/designer-agent';
 import { suggestOntology } from '@/lib/ontology/draft-agent';
 import { mergeSuggestion } from '@/lib/ontology/merge';
+import type { Ontology } from '@/lib/ontology/schema';
 import { buildSkeleton } from '@/lib/ontology/skeleton';
 import { validateOntology } from '@/lib/ontology/validate';
 import { readOnlyUrlFor } from '@/lib/supabase/client';
 import { discoverSchema, type DiscoveredSchema } from '@/lib/supabase/discovery';
 import { getBriefDraft } from './brief-step';
-import type { DesignOntologyView, OntologyDraft } from './ontology-types';
+import type { ChatTurn, DesignOntologyView, OntologyDraft } from './ontology-types';
 import { getOnboarding, goToStep, requireStepReached, saveDraft } from './state';
 import { stepIndex } from './steps';
 import { getSupabaseDraft } from './supabase-step';
-import type { ColumnFlag } from './supabase-types';
+import type { ColumnFlag, SupabaseDraft } from './supabase-types';
+
+const MAX_HISTORY = 20;
+const MAX_TURNS = 40;
 
 export async function getOntologyDraft(workspaceId: string): Promise<OntologyDraft | null> {
   const { drafts } = await getOnboarding(workspaceId);
-  const draft = drafts.ontology as OntologyDraft | undefined;
-  return draft?.ontology && Array.isArray(draft.issues) ? draft : null;
+  const draft = drafts.ontology as Partial<OntologyDraft> | undefined;
+  if (!draft?.ontology || !Array.isArray(draft.issues)) return null;
+  // Drafts from before the designer chat have no history or chat yet.
+  return {
+    ontology: draft.ontology,
+    issues: draft.issues,
+    createdAt: draft.createdAt ?? new Date().toISOString(),
+    history: draft.history ?? [],
+    chat: draft.chat ?? [],
+  };
 }
 
 export async function getDesignOntologyView(workspaceId: string): Promise<DesignOntologyView> {
@@ -26,9 +39,9 @@ export async function getDesignOntologyView(workspaceId: string): Promise<Design
 /** Database structure (code) + names and roles (AI) → checked draft, saved at once. */
 export async function createOntologyDraft(workspaceId: string): Promise<OntologyDraft> {
   await requireStepReached(workspaceId, 'design_ontology');
-  const supabase = await getSupabaseDraft(workspaceId);
-  if (!supabase) throw new HttpError(409, 'Connect your database first.');
+  const supabase = await requireSupabase(workspaceId);
   const flags = flagsOf(supabase.tables);
+  const previous = await getOntologyDraft(workspaceId);
 
   const schema = await readSchema(workspaceId);
   const skeleton = buildSkeleton(schema, flags);
@@ -37,7 +50,14 @@ export async function createOntologyDraft(workspaceId: string): Promise<Ontology
   const ontology = mergeSuggestion(skeleton, suggestion);
   const issues = validateOntology(ontology, schema, flags);
 
-  const draft: OntologyDraft = { ontology, issues, createdAt: new Date().toISOString() };
+  // Recreating keeps the old map in the history, so Undo can bring it back.
+  const draft: OntologyDraft = {
+    ontology,
+    issues,
+    createdAt: new Date().toISOString(),
+    history: previous ? remember(previous.history, previous.ontology) : [],
+    chat: previous?.chat ?? [],
+  };
   await saveDraft(workspaceId, 'ontology', draft);
   logger.info('ontology.draft_saved', {
     workspace_id: workspaceId,
@@ -47,6 +67,71 @@ export async function createOntologyDraft(workspaceId: string): Promise<Ontology
     issues: issues.length,
   });
   return draft;
+}
+
+/** One owner message: the designer agent edits the map through its tools, then it is checked. */
+export async function chatOntology(
+  workspaceId: string,
+  message: string,
+): Promise<{ draft: OntologyDraft; reply: string; changed: boolean }> {
+  await requireStepReached(workspaceId, 'design_ontology');
+  const draft = await getOntologyDraft(workspaceId);
+  if (!draft) throw new HttpError(409, 'Create the first draft before chatting.');
+  const supabase = await requireSupabase(workspaceId);
+  const flags = flagsOf(supabase.tables);
+
+  const result = await runDesigner(workspaceId, {
+    ontology: draft.ontology,
+    chat: draft.chat,
+    message,
+    tables: supabase.tables,
+    flags,
+    loadSchema: () => readSchema(workspaceId),
+  });
+  const changed = result.changes > 0;
+  const now = new Date().toISOString();
+  const turns: ChatTurn[] = [
+    { role: 'owner', text: message, at: now },
+    { role: 'designer', text: result.reply, at: now },
+  ];
+  const next: OntologyDraft = {
+    ...draft,
+    ontology: result.ontology,
+    issues: changed ? validateOntology(result.ontology, supabase, flags) : draft.issues,
+    history: changed ? remember(draft.history, draft.ontology) : draft.history,
+    chat: [...draft.chat, ...turns].slice(-MAX_TURNS),
+  };
+  await saveDraft(workspaceId, 'ontology', next);
+  logger.info('ontology.chat_saved', {
+    workspace_id: workspaceId,
+    changes: result.changes,
+    issues: next.issues.length,
+    versions: next.history.length,
+  });
+  return { draft: next, reply: result.reply, changed };
+}
+
+/** Restores the version before the last change. */
+export async function undoOntology(workspaceId: string): Promise<OntologyDraft> {
+  await requireStepReached(workspaceId, 'design_ontology');
+  const draft = await getOntologyDraft(workspaceId);
+  const previous = draft?.history.at(-1);
+  if (!draft || !previous) throw new HttpError(409, 'There is nothing to undo.');
+  const supabase = await requireSupabase(workspaceId);
+
+  const next: OntologyDraft = {
+    ...draft,
+    ontology: previous,
+    issues: validateOntology(previous, supabase, flagsOf(supabase.tables)),
+    history: draft.history.slice(0, -1),
+    chat: [
+      ...draft.chat,
+      { role: 'designer' as const, text: 'Undid the last change.', at: new Date().toISOString() },
+    ].slice(-MAX_TURNS),
+  };
+  await saveDraft(workspaceId, 'ontology', next);
+  logger.info('ontology.undone', { workspace_id: workspaceId, versions: next.history.length });
+  return next;
 }
 
 export async function confirmOntology(workspaceId: string): Promise<{ next: string }> {
@@ -74,6 +159,16 @@ async function readSchema(workspaceId: string): Promise<DiscoveredSchema> {
       'We could not read your database just now. Check it is reachable, or reconnect it in step 1.',
     );
   }
+}
+
+async function requireSupabase(workspaceId: string): Promise<SupabaseDraft> {
+  const supabase = await getSupabaseDraft(workspaceId);
+  if (!supabase) throw new HttpError(409, 'Connect your database first.');
+  return supabase;
+}
+
+function remember(history: Ontology[], version: Ontology): Ontology[] {
+  return [...history, version].slice(-MAX_HISTORY);
 }
 
 function flagsOf(tables: { name: string; columns: { name: string; flag: ColumnFlag }[] }[]) {

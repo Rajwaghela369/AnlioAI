@@ -4,8 +4,6 @@ import { StepBar } from '@/components/onboarding/step-bar';
 import { requireOnboarding } from '@/lib/onboarding/guard';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
-export const dynamic = 'force-dynamic';
-
 const descriptions: Record<string, string> = {
   connect_supabase: 'Connect the read-only business data Anlio AI will learn from.',
   describe_business: 'Tell Anlio AI about your business, customers, and support style.',

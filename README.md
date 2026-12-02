@@ -7,9 +7,10 @@ Agent, and gets a support agent with a Cognee brain that remembers every
 customer, follows the business's rules, hands sensitive work to people in
 Notion, explains every decision, and keeps learning.
 
-**Status:** plan v2 agreed on 2 Dec 2026. Phase 1 (Foundation and data) is in
-progress: infrastructure, encryption, the deletion job and the Notion client are
-built and the first-plan code is removed; next is the workspace model.
+**Status:** plan v2 agreed on 2 Dec 2026. Phase 1 (Foundation and data) is
+done: workspaces, the NordHaus demo in Supabase with read-only access, schema
+discovery, the ontology format and the engine that builds a Cognee brain.
+Next is Phase 2, the Onboarding Agent.
 The plan is [docs/mvp-project-plan.md](docs/mvp-project-plan.md); what is built
 and decided is tracked in [docs/progress.md](docs/progress.md).
 
@@ -68,7 +69,7 @@ and pings Neon, Cognee Cloud, Gemini (chat and embeddings) and Langfuse.
 | Google Gemini | One platform API key (Google AI Studio), also configured in the Cognee workspace |
 | Langfuse | EU region: `https://cloud.langfuse.com` |
 | Notion | Back office. Internal integration token for local development; OAuth for clients (Phase 2) |
-| Supabase | Demo business data, EU region (Phase 1) |
+| Supabase | Demo business data, EU region. `DEMO_SUPABASE_ADMIN_URL` (pooler URI), used only by the seed and setup scripts |
 | Neon Auth, Brevo, Render | Added in Phases 2, 4 and 7 |
 
 Region choice is a one-way door, so `ENFORCE_EU_REGIONS=true` fails startup
@@ -84,6 +85,11 @@ visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | `npm run sweep` | One sweep, then exit |
 | `npm run check:infra` | Environment, EU regions, all service pings |
 | `npm run gen:key` | Writes a fresh 32-byte `SESSION_MASTER_KEY` into `.env` |
+| `npm run seed:nordhaus` | NordHaus demo data into our Supabase (`-- --small` for testing) |
+| `npm run setup:nordhaus` | Read-only role, NordHaus workspace, ontology v1 (re-run after seeding) |
+| `npm run discover -- --workspace <id>` | Schema discovery through the read-only role |
+| `npm run brain:build` | Sync the workspace into Cognee and build the graph (uses AI credits) |
+| `npm run cognee:ask -- "<q>" --customer C-0012` | Ask the brain (uses AI credits) |
 | `npm run models` | Gemini models this key can call (`-- --probe` to actually call them) |
 | `npm test` | Vitest |
 | `npm run typecheck` | `tsc --noEmit` |
@@ -101,12 +107,16 @@ src/app/                  Next.js App Router
 src/lib/config/env.ts     the only place process.env is read; EU region assertion
 src/lib/logging/          logger that drops message text, keys and tokens
 src/lib/crypto/           AES-256-GCM for stored credentials
-prisma/                   Prisma schema and migrations (session model; becomes workspaces in Phase 1)
+prisma/                   Prisma schema and migrations (workspaces, ontologies, memory index)
 src/generated/prisma/     generated Prisma client (gitignored)
 src/lib/db/               Neon + Prisma client
-src/lib/session/          session service, resource register, deletion job, sweeper
+src/lib/workspace/        workspace service, resource register, deletion job, sweeper
 worker/                   Node worker entry point
 src/lib/cognee/           Cognee Cloud HTTP client
+src/lib/supabase/         read-only client and schema discovery
+src/lib/ontology/         ontology format, NordHaus ontology, schema check
+src/lib/engine/           ontology + Supabase → documents → Cognee, memory index
+supabase/                 NordHaus schema and the read-only role script
 src/lib/llm/              Gemini
 src/lib/notion/           Notion client and deletion adapters (back office)
 src/lib/observability/    Langfuse
@@ -149,6 +159,11 @@ scripts/                  one-off and check scripts
   processor must be registered before any observation is created.
 - **A Langfuse trace write cannot fail loudly.** `check:infra` verifies
   credentials with a read, and checks ingestion separately with a flushed trace.
+- **Supabase turns on row-level security for new tables,** which hides every
+  row from a role without a policy. The read-only script adds a select-only
+  policy per table; re-run it after adding tables.
+- **pg turns `date` columns into local-midnight Dates,** which shift a day in
+  ISO form. The engine reads them as text.
 - **Cognee's API uses camelCase fields:** `/api/v1/add` takes `data`,
   `/api/v1/search` takes `searchType`, and dataset deletion takes the UUID, not
   the name.

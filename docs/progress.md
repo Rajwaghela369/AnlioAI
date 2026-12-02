@@ -4,12 +4,12 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** plan v2 agreed and the first-plan code removed. Next: Phase 1 step 5,
-the workspace model.
+**Now:** Phase 1 done (2 Dec 2026). Next: Phase 2, the Onboarding Agent.
+Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
 | --- | --- |
-| 1 · Foundation and data | **in progress**: infrastructure, encryption, deletion job, Notion client built; Supabase, ontology and engine open |
+| 1 · Foundation and data | **done** |
 | 2 · Onboarding Agent (backend + frontend) | planned |
 | 3 · Front-line and back-office agents (3a working path, 3b completion) | planned |
 | 4 · Data privacy, guardrails, core services | planned |
@@ -37,16 +37,16 @@ the workspace model.
 
 | # | Step | State |
 | --- | --- | --- |
-| 1 | Infrastructure (env, EU regions, logging, encryption, clients, `check:infra`) | **done** (Supabase to be added to `check:infra`) |
-| 2 | Deletion job, sweeper, worker | **done**, to be adapted to the workspace model |
+| 1 | Infrastructure (env, EU regions, logging, encryption, clients, `check:infra`) | **done** (Supabase included) |
+| 2 | Deletion job, sweeper, worker | **done**, adapted to workspaces |
 | 3 | Notion client and deletion adapters (back office) | **done**, kept |
 | 4 | Cleanup of first-plan code (see below) | **done** |
-| 5 | Workspace model replacing the 7-day session model | open |
-| 6 | Demo business in Supabase (NordHaus in `public`, seeded) | open |
-| 7 | Read-only role script; encrypted connection string | open |
-| 8 | Schema discovery | open |
-| 9 | Ontology format (Zod) + hand-written NordHaus ontology | open |
-| 10 | Engine: ontology + Supabase → Cognee, memory index, `cognee:ask` | open |
+| 5 | Workspace model replacing the 7-day session model | **done** |
+| 6 | Demo business in Supabase (NordHaus in `public`, seeded) | **done** |
+| 7 | Read-only role script; encrypted connection string | **done** |
+| 8 | Schema discovery | **done** |
+| 9 | Ontology format (Zod) + hand-written NordHaus ontology | **done** |
+| 10 | Engine: ontology + Supabase → Cognee, memory index, `cognee:ask` | **done** |
 
 ### Cleanup (step 4, done 2 Dec 2026)
 
@@ -68,6 +68,57 @@ Outside the code: the old "NordHaus Support System" Notion page (19 databases)
 is left untouched until Phase 2 creates a fresh back office; then it can be
 archived. The two DealPilot databases should be removed from the integration's
 access in Notion's settings.
+
+### What was built under plan v2
+
+**Step 5 — Workspace model.** `src/lib/workspace/`: workspaces belong to an
+owner (Neon Auth user ID; null for our demos) and don't expire. Status
+`onboarding → active`; credentials are the Supabase read-only URL and the Notion
+token, AES-GCM with `workspace:<id>:<field>` as AAD. No per-workspace Gemini key.
+The deletion job no longer touches the client's Notion pages; the sweeper deletes
+onboardings untouched for 7 days.
+
+**Step 6 — NordHaus in Supabase.** EU project (Frankfurt). `supabase/nordhaus/schema.sql`
+(customers, products, orders, order_items, shipments, policies, staff, tickets,
+appointments) and `npm run seed:nordhaus [-- --small]` (fixed seed). C-0012 Lena
+Fischer has 3 orders; planted stories: 5 damage tickets for NH-BT-200, 5 open
+"Can I extend my warranty?" questions, T-0060 "never arrived" vs. a delivered
+shipment. Tables are revoked from Supabase's `anon`/`authenticated` roles.
+
+**Step 7 — Read-only access.** `supabase/readonly-role.sql` creates
+`anlio_readonly` (SELECT only, read-only transactions, 10s timeout) and a
+select-only RLS policy per table (Supabase enables RLS on new tables).
+`npm run setup:nordhaus` applies it with a fresh password, stores the URL
+encrypted on the NordHaus workspace, and stores ontology v1. Re-run it after
+re-seeding. Verified: reads work, INSERT/DELETE/CREATE are refused.
+
+**Step 8 — Schema discovery.** `src/lib/supabase/discovery.ts`, `npm run discover
+-- --workspace <id>`: tables, columns, keys, foreign keys, value lists from check
+constraints, comments, masked samples.
+
+**Step 9 — Ontology format.** `src/lib/ontology/schema.ts` (types with core roles,
+fields with privacy `normal | personal | sensitive`, relations as foreign keys;
+Customer and Subject required; locked types refused), `nordhaus.ts` (9 types,
+10 relations), `check.ts` (ontology vs. live schema).
+
+**Step 10 — The engine.** `src/lib/engine/`: `read.ts` selects only ontology
+columns (sensitive never read); `render.ts` turns each record into a dated
+document (source, observed date, ontology version, customer) and folds role-less
+types (order items, shipments) into their parent; personal fields stay out of
+the brain. `sync.ts` adds new or changed documents with `add_text`, one call per
+node set (`customers` + `cust:<code>`, `organization`, `knowledge`), and records
+record → Cognee data ID in the Neon memory index (`memory_records`); ontologies
+are stored per version in `workspace_ontologies`. `npm run brain:build
+[-- --sync-only]`, `npm run cognee:ask -- "<question>" [--customer C-0012]`.
+
+Exit check on `--small` data (74 documents, one cognify run):
+`cognee:ask "What did customer C-0012 order?" --customer C-0012` → all three
+orders (NH-10001, NH-10002, NH-10003) and their five products. Without the
+customer scope one order was missed, which is why recall is always scoped to
+the session's customer. The planted delivery contradiction is also recalled.
+
+Known gap: a changed record is re-added, but its old Cognee document is not yet
+removed (incremental sync is Phase 3b).
 
 ### What was built under plan v1 (25–28 Nov 2026)
 
@@ -114,7 +165,7 @@ part is replaced by Supabase.
 | **Brevo** for the outcome email | EU provider, simple API |
 | **Render (Frankfurt)**, paid instances; prod and dev on the same accounts, separated by Neon branch, Cognee prefix, Langfuse tag | Free instances sleep; the worker must run continuously |
 | Testing local only, small data; no test re-runs on Render | Minimal testing and AI-credit budget |
-| *Proposed, awaiting approval:* platform Gemini key only, per-session key removed | Owners are logged in and the platform pays |
+| Platform Gemini key only; no per-workspace key | Owners are logged in and the platform pays |
 
 ### Plan v1 decisions that still hold
 
@@ -154,11 +205,13 @@ part is replaced by Supabase.
 - **Notion OAuth on localhost:** not yet known whether Notion accepts a
   `localhost` redirect; if not, the token fallback is used locally until
   deployment.
-- **Cognee ontology upload** (`/api/v1/ontologies`) and the `improve`,
-  `conflicts`, `remember/entry` routes are documented by the tenant but not yet
-  run. If the ontology upload misbehaves, `graphModel` alone is enough.
-- **Gemini cost of a full brain build** (~300–500 records) to be measured on
-  NordHaus.
+- **Cognee ontology upload** (`/api/v1/ontologies`), `graphModel`, and the
+  `improve`, `conflicts`, `remember/entry` routes are not yet used. The first
+  brain was built with Cognee's default extraction and answered correctly.
+- **Cognify status:** `/api/v1/datasets/status?dataset=<id>` without a pipeline
+  filter answers `{ <datasetId>: <status> }`; the pipeline name is undocumented.
+- **Gemini cost of a full brain build** (376 documents on default data) not
+  yet measured; the small build (74 documents) finished within a minute.
 - **The Langfuse deletion step cannot confirm its own work** (asynchronous
   deletion, lagging read API).
 - **Embedding dimensions** must match between the Cognee workspace and
@@ -182,3 +235,5 @@ part is replaced by Supabase.
 | 2026-11-28 | Status check: typecheck and lint clean; 48/48 tests pass at a 30s timeout. Minimal-testing approach agreed. |
 | 2026-12-02 | Plan v2 agreed phase by phase: Supabase read-only + Notion back office, client-designed ontology, Neon Auth, 7 phases. Plan and progress rewritten. |
 | 2026-12-02 | Step 4: first-plan code removed (NordHaus Notion map and seed, schema scripts, starter page). Typecheck and lint clean. |
+| 2026-12-02 | Steps 5–9: workspace model (migration `workspace_model`), NordHaus in Supabase, read-only role with RLS policies, discovery, ontology format. Platform Gemini key only. |
+| 2026-12-02 | Step 10: engine, memory index, `brain:build`, `cognee:ask`. Exit check passes on small data. Supabase added to `check:infra` (8/8). **Phase 1 done.** |

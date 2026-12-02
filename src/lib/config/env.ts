@@ -100,6 +100,11 @@ export function checkEuRegions(e: Env = getEnv()): RegionFinding[] {
     });
   }
 
+  const supabaseHost = e.DEMO_SUPABASE_ADMIN_URL ? safeHost(e.DEMO_SUPABASE_ADMIN_URL) : undefined;
+  if (supabaseHost && !/(^|[.-])eu-/.test(supabaseHost)) {
+    findings.push({ service: 'Supabase', detail: `host "${supabaseHost}" is not in an EU region` });
+  }
+
   // Cognee Cloud hosts are tenant-<id>.aws|gcp.cognee.ai — the region is not in
   // the URL, so the declared COGNEE_REGION is what gets checked.
   if (!/^eu/i.test(e.COGNEE_REGION)) {

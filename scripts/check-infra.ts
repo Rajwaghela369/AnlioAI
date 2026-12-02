@@ -15,6 +15,7 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 import { assertEuRegions, checkEuRegions, getEnv } from '../src/lib/config/env';
 import { pingDb } from '../src/lib/db/client';
 import { pingCognee } from '../src/lib/cognee/client';
+import { withReadOnlyClient } from '../src/lib/supabase/client';
 import { pingEmbeddings, pingGemini } from '../src/lib/llm/gemini';
 import {
   checkLangfuseAuth,
@@ -51,7 +52,7 @@ async function main() {
       ok: regionFindings.length === 0,
       detail:
         regionFindings.length === 0
-          ? 'Neon, Langfuse and Cognee all resolve to EU hosts'
+          ? 'Neon, Supabase, Langfuse and Cognee all resolve to EU hosts'
           : regionFindings.map((f) => `${f.service}: ${f.detail}`).join('; '),
     },
   ];
@@ -74,6 +75,13 @@ async function main() {
     await check('Neon', async () => {
       const { version } = await pingDb();
       return `Postgres ${version}`;
+    }),
+    await check('Supabase (demo)', async () => {
+      if (!env.DEMO_SUPABASE_ADMIN_URL) return 'skipped: DEMO_SUPABASE_ADMIN_URL not set';
+      const { rows } = await withReadOnlyClient(env.DEMO_SUPABASE_ADMIN_URL, (c) =>
+        c.query<{ version: string }>('select version()'),
+      );
+      return `${rows[0].version.split(' ').slice(0, 2).join(' ')} at ${new URL(env.DEMO_SUPABASE_ADMIN_URL).host}`;
     }),
     await check('Cognee', async () => {
       await pingCognee();

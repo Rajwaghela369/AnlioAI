@@ -1,17 +1,7 @@
 import { getEnv } from '@/lib/config/env';
 import { logger } from '@/lib/logging/logger';
 
-/**
- * Thin HTTP client for Cognee Cloud.
- *
- * Cognee is a Python project; we never run it ourselves. Back-office agents
- * reach it through its MCP server from Phase 4 — this client is what Phase 1's
- * sync job, the deletion job and the health check use.
- *
- * Auth is the `X-Api-Key` header plus `X-Tenant-Id`; Bearer is not accepted.
- * Everything is scoped by `dataset`, and every session gets its own dataset
- * name, which is how one visitor's memory stays out of another's.
- */
+/** Thin HTTP client for Cognee Cloud. */
 
 export class CogneeError extends Error {
   constructor(
@@ -34,7 +24,6 @@ async function request<T>(
   headers.set('accept', 'application/json');
   headers.set('X-Api-Key', env.COGNEE_API_KEY);
   headers.set('X-Tenant-Id', env.COGNEE_TENANT_ID);
-  // FormData sets its own content-type with the multipart boundary.
   if (rest.body && !(rest.body instanceof FormData)) {
     headers.set('content-type', 'application/json');
   }
@@ -66,57 +55,141 @@ async function request<T>(
   }
 }
 
-/** Liveness and credential check, used by `npm run check:infra`. */
+/** Check Cognee liveness and credentials. */
 export async function pingCognee(): Promise<{ reachable: true; health: unknown }> {
   const health = await request<unknown>('/health', { method: 'GET', timeoutMs: 15_000 });
   return { reachable: true, health };
 }
 
-/**
- * Add text to a dataset. `/api/v1/add` takes multipart form data: `data`
- * carries the content, `datasetName` the target. The sync job calls this with
- * one typed entity document at a time.
- */
-export async function addText(params: {
+export async function addTexts(params: {
   dataset: string;
-  text: string;
-  filename?: string;
-}): Promise<void> {
-  const form = new FormData();
-  form.append(
-    'data',
-    new Blob([params.text], { type: 'text/plain' }),
-    params.filename ?? 'document.txt',
-  );
-  form.append('datasetName', params.dataset);
-
-  await request('/api/v1/add', { method: 'POST', body: form, timeoutMs: 60_000 });
-}
-
-/** Build the graph over what was added. Long running — worker only. */
-export async function cognify(params: { dataset: string }): Promise<unknown> {
-  return request('/api/v1/cognify', {
+  texts: string[];
+  nodeSet?: string[];
+}): Promise<{ datasetId: string; dataIds: string[] }> {
+  const response = await request<{ dataset_id: string; data_ids: string[] }>('/api/v1/add_text', {
     method: 'POST',
-    body: JSON.stringify({ datasets: [params.dataset] }),
-    timeoutMs: 10 * 60_000,
+    body: JSON.stringify({ textData: params.texts, datasetName: params.dataset, nodeSet: params.nodeSet }),
+    timeoutMs: 60_000,
   });
+
+  if (response.data_ids.length !== params.texts.length) {
+    throw new CogneeError(
+      `Cognee returned ${response.data_ids.length} data ids for ${params.texts.length} texts`,
+    );
+  }
+
+  return { datasetId: response.dataset_id, dataIds: response.data_ids };
 }
 
-/** Query the graph. Phase 1's exit check runs "What did customer X order?" here. */
-export async function search(params: {
+export async function cognify(params: {
+  dataset: string;
+  graphModel?: Record<string, unknown>;
+  customPrompt?: string;
+}): Promise<{ datasetId: string; pipelineRunId: string }> {
+  const response = await request<Record<string, { dataset_id: string; pipeline_run_id: string }>>('/api/v1/cognify', {
+    method: 'POST',
+    body: JSON.stringify({
+      datasets: [params.dataset],
+      runInBackground: true,
+      graphModel: params.graphModel,
+      customPrompt: params.customPrompt,
+    }),
+    timeoutMs: 60_000,
+  });
+
+  const run = Object.values(response)[0];
+  if (!run) throw new CogneeError(`Cognee returned no pipeline run for ${params.dataset}`);
+  return { datasetId: run.dataset_id, pipelineRunId: run.pipeline_run_id };
+}
+
+export async function waitForCognify(
+  datasetId: string,
+  options: { timeoutMs?: number; intervalMs?: number } = {},
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? 20 * 60_000;
+  const intervalMs = options.intervalMs ?? 10_000;
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt <= timeoutMs) {
+    // No pipeline filter: the answer is then { [datasetId]: status }.
+    const query = new URLSearchParams({ dataset: datasetId });
+    const response = await request<unknown>(`/api/v1/datasets/status?${query}`, {
+      method: 'GET',
+      timeoutMs: 60_000,
+    });
+    const detail = statusDetail(response, datasetId);
+
+    if (detail?.status === 'DATASET_PROCESSING_COMPLETED') return;
+    if (detail?.status === 'DATASET_PROCESSING_ERRORED') {
+      throw new CogneeError(`Cognee cognify errored: ${detail.reason ?? detail.error ?? 'unknown error'}`);
+    }
+    if (detail) {
+      logger.info('cognee.cognify_progress', {
+        dataset_id: datasetId,
+        status: detail.status,
+        ...(detail.progress === undefined ? {} : { progress: detail.progress }),
+      });
+    }
+
+    if (Date.now() - startedAt + intervalMs > timeoutMs) break;
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+
+  throw new CogneeError(`Cognee cognify timed out after ${timeoutMs}ms`);
+}
+
+function statusDetail(response: unknown, datasetId: string): StatusDetail | undefined {
+  if (!response || typeof response !== 'object') return undefined;
+  const datasetStatus = (response as Record<string, unknown>)[datasetId];
+  const direct = toStatusDetail(datasetStatus);
+  if (direct) return direct;
+  if (!datasetStatus || typeof datasetStatus !== 'object') return undefined;
+  const pipelineStatus = (datasetStatus as Record<string, unknown>).cognify;
+  return toStatusDetail(pipelineStatus);
+}
+
+type StatusDetail = { status: string; reason?: string | null; error?: string | null; progress?: unknown };
+
+function toStatusDetail(value: unknown): StatusDetail | undefined {
+  if (typeof value === 'string') return { status: value };
+  if (value && typeof value === 'object' && typeof (value as Record<string, unknown>).status === 'string') {
+    return value as StatusDetail;
+  }
+  return undefined;
+}
+
+export async function recall(params: {
   dataset: string;
   query: string;
-  searchType?: 'GRAPH_COMPLETION' | 'RAG_COMPLETION' | 'INSIGHTS' | 'CHUNKS';
+  nodeName?: string[];
+  searchType?: string;
+  topK?: number;
 }): Promise<unknown> {
-  return request('/api/v1/search', {
+  return request('/api/v1/recall', {
     method: 'POST',
     body: JSON.stringify({
       query: params.query,
-      searchType: params.searchType ?? 'GRAPH_COMPLETION',
       datasets: [params.dataset],
+      nodeName: params.nodeName,
+      searchType: params.searchType,
+      topK: params.topK,
     }),
     timeoutMs: 120_000,
   });
+}
+
+export function recallText(result: unknown): string {
+  const items = Array.isArray(result) ? result : [result];
+  const texts = items.flatMap((item) => {
+    if (typeof item === 'string') return [item];
+    if (!item || typeof item !== 'object') return [];
+    const value = item as Record<string, unknown>;
+    for (const field of ['answer', 'text', 'search_result']) {
+      if (typeof value[field] === 'string' && value[field]) return [value[field] as string];
+    }
+    return [];
+  });
+  return texts.length ? texts.join('\n') : (JSON.stringify(result) ?? '');
 }
 
 export type CogneeDataset = {
@@ -127,7 +200,7 @@ export type CogneeDataset = {
   ownerId: string;
 };
 
-/** Every dataset in the tenant. The deletion step uses this to resolve a name. */
+/** List datasets in the tenant. */
 export async function listDatasets(): Promise<CogneeDataset[]> {
   return request<CogneeDataset[]>('/api/v1/datasets/', { method: 'GET', timeoutMs: 20_000 });
 }
@@ -136,18 +209,7 @@ export async function findDataset(name: string): Promise<CogneeDataset | undefin
   return (await listDatasets()).find((d) => d.name === name);
 }
 
-/**
- * Deletes a dataset by name, for the deletion job's Cognee step.
- *
- * `DELETE /api/v1/datasets/{dataset_id}` takes the dataset's UUID, not its
- * name, so the name is resolved against the listing first. Absence is decided
- * by that listing — not by a 404 from the delete call, which could equally
- * mean a wrong path or a changed route. Reading a 404 as "already gone" would
- * let the step pass while a visitor's memory stayed behind, and the receipt
- * would claim it was erased.
- *
- * Returns what happened, so the step records `done` or `skipped` honestly.
- */
+/** Delete a dataset by name after resolving its UUID. */
 export async function deleteDatasetByName(name: string): Promise<'deleted' | 'absent'> {
   const dataset = await findDataset(name);
   if (!dataset) return 'absent';
@@ -157,7 +219,6 @@ export async function deleteDatasetByName(name: string): Promise<'deleted' | 'ab
     timeoutMs: 60_000,
   });
 
-  // Confirm it is gone rather than trusting the status code.
   if (await findDataset(name)) {
     throw new CogneeError(`Dataset "${name}" still present after delete`);
   }

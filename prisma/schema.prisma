@@ -68,6 +68,8 @@ model Workspace {
 
   resources     WorkspaceResource[]
   deletionSteps DeletionStep[]
+  ontologies    WorkspaceOntology[]
+  memoryRecords MemoryRecord[]
 
   @@index([ownerUserId])
   @@index([status, updatedAt])
@@ -88,6 +90,35 @@ model WorkspaceResource {
   @@unique([workspaceId, kind, ref])
   @@index([workspaceId])
   @@map("workspace_resources")
+}
+
+/// An approved ontology version (src/lib/ontology/schema.ts).
+model WorkspaceOntology {
+  workspaceId String   @map("workspace_id") @db.Uuid
+  version     Int
+  spec        Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, version])
+  @@map("workspace_ontologies")
+}
+
+/// Memory index: which Cognee document holds which source record.
+model MemoryRecord {
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  /// `<table>:<key>`, e.g. `orders:17`.
+  recordKey       String   @map("record_key")
+  cogneeDataId    String   @map("cognee_data_id") @db.Uuid
+  contentHash     String   @map("content_hash")
+  ontologyVersion Int      @map("ontology_version")
+  syncedAt        DateTime @default(now()) @map("synced_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, recordKey])
+  @@map("memory_records")
 }
 
 /// Deletion job progress, one row per step, so a run can resume.

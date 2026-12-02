@@ -7,6 +7,7 @@ import { Client } from 'pg';
 
 import { getEnv } from '@/lib/config/env';
 import { disconnectDb, getDb } from '@/lib/db/client';
+import { nordhausOntology } from '@/lib/ontology/nordhaus';
 import { activateWorkspace, createWorkspace, setCredential } from '@/lib/workspace/service';
 
 export const NORDHAUS_WORKSPACE_NAME = 'NordHaus Electronics';
@@ -50,6 +51,11 @@ async function main() {
 
   await getDb().workspace.update({ where: { id: workspaceId }, data: { supabaseProjectRef: projectRef } });
   await setCredential(workspaceId, 'supabase_db_url', url);
+  await getDb().workspaceOntology.upsert({
+    where: { workspaceId_version: { workspaceId, version: nordhausOntology.version } },
+    create: { workspaceId, version: nordhausOntology.version, spec: nordhausOntology },
+    update: { spec: nordhausOntology },
+  });
   await activateWorkspace(workspaceId);
 
   console.log(`NordHaus workspace ready: ${workspaceId}`);

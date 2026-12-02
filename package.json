@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:infra": "tsx scripts/check-infra.ts",
+    "cognee:ask": "tsx scripts/cognee-ask.ts",
     "discover": "tsx scripts/discover.ts",
     "seed:nordhaus": "tsx scripts/seed-nordhaus.ts",
     "gen:key": "tsx scripts/gen-master-key.ts",
@@ -21,7 +22,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "setup:nordhaus": "tsx scripts/setup-nordhaus-workspace.ts"
+    "setup:nordhaus": "tsx scripts/setup-nordhaus-workspace.ts",
+    "brain:build": "tsx scripts/brain-build.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

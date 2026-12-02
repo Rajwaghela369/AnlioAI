@@ -1,0 +1,4 @@
+src/generated
+src/components/ui
+node_modules
+.next

@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 1 done (2 Dec 2026). Phase 2 planned part by part; next is
-part 0 (base and demo data).
+**Now:** Phase 2 parts 0 and 1 built; Raj is trying them in the browser.
+Next: part 2 (Connect Supabase).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -162,8 +162,8 @@ the backend while Codex builds the screen → connect, click through once, commi
 
 | Part | What | State |
 | --- | --- | --- |
-| 0 | Base and demo data | open |
-| 1 | Login | open |
+| 0 | Base and demo data | **built**, to be tried by Raj |
+| 1 | Login | **built**, to be tried by Raj |
 | 2 | Connect Supabase | open |
 | 3 | Describe the business | open |
 | 4 | Ontology Designer | open |
@@ -172,16 +172,16 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 7 | Review, build, ready | open |
 
 ### Part 0 — Base and demo data
-- [ ] shadcn/ui set up; app layout; onboarding shell with the step bar
-- [ ] Neon: onboarding state per workspace (current step, drafts as JSON)
-- [ ] Route guard: a logged-in owner without a finished workspace lands in onboarding
-- [ ] Consultancy demo: second EU Supabase project (you: create it, send the pooler URI); schema + seed (~40 students, ~60 applications, 3 packages, FAQ; `--small`); planted scholarship question
-- [ ] Consultancy's existing "Support Tickets" database in Notion (stand-in for a client's back office)
+- [x] shadcn/ui set up; app layout; onboarding shell with the step bar (`src/app/(app)`, `src/components/onboarding/step-bar.tsx`)
+- [x] Neon: onboarding state per workspace (`onboarding_states`; `src/lib/onboarding/state.ts`); saving also refreshes the workspace's `updated_at` for the sweeper
+- [x] Route guard: `src/lib/onboarding/guard.ts` (`requireOnboarding`, `requireActiveWorkspace`); steps can't be skipped ahead
+- [x] Consultancy demo "Horizon Study Abroad" in its own Supabase (London, `eu-west-2`): `npm run seed:consultancy [-- --small]`; S-0007 Amira Haddad; no scholarship FAQ but 8 notes asking about scholarships; 2 rejected documents
+- [x] "Support Tickets" in Notion under the demo page (`npm run setup:consultancy-notion`, re-runnable): fields named unlike our contract (Ticket, Ticket state, Topic, Student ID, Handled by, Amount (€), Opened, Resolution), 5 sample tickets
 
 ### Part 1 — Login
-- [ ] Neon Auth enabled on the Neon project (you, guided)
-- [ ] Sign up, log in, log out, password reset (Better Auth)
-- [ ] First login creates the owner's workspace (`onboarding`)
+- [x] Neon Auth enabled (Frankfurt); `@neondatabase/auth` with `src/lib/auth/server.ts`, `/api/auth/[...path]`, `src/proxy.ts` protecting `/onboarding` and `/home`
+- [x] Sign up, sign in, sign out, forgot / reset password (`src/app/(auth)`), Zod validation, plain error messages, pending states
+- [x] First visit to onboarding creates the owner's workspace (`src/lib/workspace/owner.ts`)
 
 ### Part 2 — Connect Supabase
 - [ ] Screen: instructions + the read-only SQL script to copy; paste the connection string
@@ -316,3 +316,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Steps 5–9: workspace model (migration `workspace_model`), NordHaus in Supabase, read-only role with RLS policies, discovery, ontology format. Platform Gemini key only. |
 | 2026-12-02 | Step 10: engine, memory index, `brain:build`, `cognee:ask`. Exit check passes on small data. Supabase added to `check:infra` (8/8). **Phase 1 done.** |
 | 2026-12-02 | Phase 2 planned in 8 parts, backend and frontend together. Added: Cognee compile, business pack, review screen, consultancy demo data, preview cleanup, scope limits. |
+| 2026-12-02 | Phase 2 parts 0–1: shadcn/ui, onboarding state and guard, consultancy demo (Supabase + Notion), Neon Auth login and password reset. Prettier added. Raj tests the major flows himself. |

@@ -70,6 +70,7 @@ model Workspace {
   deletionSteps DeletionStep[]
   ontologies    WorkspaceOntology[]
   memoryRecords MemoryRecord[]
+  onboarding    OnboardingState?
 
   @@index([ownerUserId])
   @@index([status, updatedAt])
@@ -90,6 +91,19 @@ model WorkspaceResource {
   @@unique([workspaceId, kind, ref])
   @@index([workspaceId])
   @@map("workspace_resources")
+}
+
+/// Where an owner is in onboarding, and their drafts so far.
+model OnboardingState {
+  workspaceId String   @id @map("workspace_id") @db.Uuid
+  /// An id from src/lib/onboarding/steps.ts.
+  step        String   @default("connect_supabase")
+  drafts      Json     @default("{}")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("onboarding_states")
 }
 
 /// An approved ontology version (src/lib/ontology/schema.ts).

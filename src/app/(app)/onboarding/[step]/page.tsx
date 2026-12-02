@@ -1,0 +1,48 @@
+import { notFound, redirect } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StepBar } from '@/components/onboarding/step-bar';
+import { requireOnboarding } from '@/lib/onboarding/guard';
+import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
+
+export const dynamic = 'force-dynamic';
+
+const descriptions: Record<string, string> = {
+  connect_supabase: 'Connect the read-only business data Anlio AI will learn from.',
+  describe_business: 'Tell Anlio AI about your business, customers, and support style.',
+  design_ontology: 'Shape the concepts and relationships your support agent will understand.',
+  preview_brain: 'Ask a small preview of your support brain questions before it goes live.',
+  connect_notion: 'Connect the Notion workspace where your team handles requests.',
+  review: 'Review the setup and approve what Anlio AI will use.',
+  build: 'Build your business support brain and get ready to use it.',
+};
+
+export default async function OnboardingStepPage({
+  params,
+}: {
+  params: Promise<{ step: string }>;
+}) {
+  const { step } = await params;
+  if (!isStepId(step)) notFound();
+  const context = await requireOnboarding();
+  if (stepIndex(step) > stepIndex(context.step)) redirect(`/onboarding/${context.step}`);
+  const item = ONBOARDING_STEPS.find((candidate) => candidate.id === step)!;
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+      <StepBar current={step} />
+      <Card className="mx-auto w-full max-w-2xl">
+        <CardHeader className="gap-2">
+          <CardTitle className="text-2xl">{item.label}</CardTitle>
+          <p className="text-sm text-muted-foreground">{descriptions[step]}</p>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-lg border border-dashed p-10 text-center">
+            <p className="font-medium">Coming soon</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This part of your setup is being prepared.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

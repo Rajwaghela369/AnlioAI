@@ -6,8 +6,8 @@ import { ONBOARDING_STEPS, stepIndex, type OnboardingStepId } from '@/lib/onboar
 export function StepBar({ current }: { current: OnboardingStepId }) {
   const currentIndex = stepIndex(current);
   return (
-    <nav aria-label="Onboarding progress" className="overflow-x-auto">
-      <ol className="flex min-w-max items-center gap-2 sm:gap-4">
+    <nav aria-label="Onboarding progress">
+      <ol className="flex flex-wrap items-center gap-x-4 gap-y-3">
         {ONBOARDING_STEPS.map((step, index) => {
           const done = index < currentIndex;
           const content = (

@@ -348,8 +348,8 @@ function DraftSection({
         </Alert>
       ) : null}
       <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-        <Button type="button" variant="link" onClick={onReset}>
-          Use a different database
+        <Button type="button" variant="outline" onClick={onReset}>
+          Connect a different database
         </Button>
         <Button disabled={pending} onClick={onContinue}>
           {pending ? 'Saving…' : 'Continue'}

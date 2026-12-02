@@ -29,7 +29,7 @@ export function parseConnectionString(raw: string): ParsedConnection {
   if (DIRECT_HOST.test(host)) {
     throw new HttpError(
       400,
-      'This is the direct connection. In Supabase → Connect, copy the Session pooler URI instead.',
+      'This is the direct connection string. In Supabase → Connect, set Method to "Session pooler" and copy that one.',
     );
   }
   const region = POOLER_HOST.exec(host)?.[1];

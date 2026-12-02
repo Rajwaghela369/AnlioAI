@@ -225,7 +225,9 @@ export function DescribeBusinessStep({ view }: Props) {
             <p className="text-xs text-muted-foreground">We only keep the text, not the file.</p>
           </div>
           <Button type="button" onClick={draftWithAi} disabled={drafting || readingPdf}>
-            {drafting ? 'Drafting… this can take up to 30 seconds' : 'Draft with AI'}
+            {drafting
+              ? 'Drafting… usually 20 seconds, up to 2 minutes when the AI is busy'
+              : 'Draft with AI'}
           </Button>
         </section>
 

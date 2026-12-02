@@ -16,27 +16,29 @@ export async function getDescribeBusinessView(workspaceId: string): Promise<Desc
   return { draft: await getBriefDraft(workspaceId) };
 }
 
-/** Drafts summary, rules and business pack; nothing is saved until the owner continues. */
+/** Drafts summary, rules and business pack, and saves them at once so a reload doesn't lose them. */
 export async function draftBrief(workspaceId: string, text: string): Promise<BriefDraft> {
+  await requireStep(workspaceId, 'describe_business');
   const tables = (await getSupabaseDraft(workspaceId))?.tables.map((t) => t.name) ?? [];
   const output = await runBriefAgent(workspaceId, text, tables);
-  logger.info('onboarding.brief_drafted', {
-    workspace_id: workspaceId,
-    rules: output.rules.length,
-    chars: text.length,
-  });
-  return { sourceText: text, ...output };
+  const draft: BriefDraft = { sourceText: text, ...output };
+  await saveDraft(workspaceId, 'brief', draft);
+  logger.info('onboarding.brief_draft_saved', { workspace_id: workspaceId });
+  return draft;
+}
+
+async function requireStep(workspaceId: string, needed: 'describe_business') {
+  const { step } = await getOnboarding(workspaceId);
+  if (stepIndex(step) < stepIndex(needed)) throw new HttpError(409, 'Connect your database first.');
 }
 
 export async function confirmBrief(
   workspaceId: string,
   brief: BriefDraft,
 ): Promise<{ next: string }> {
-  const { step } = await getOnboarding(workspaceId);
-  if (stepIndex(step) < stepIndex('describe_business')) {
-    throw new HttpError(409, 'Connect your database first.');
-  }
+  await requireStep(workspaceId, 'describe_business');
   await saveDraft(workspaceId, 'brief', brief);
+  const { step } = await getOnboarding(workspaceId);
   if (stepIndex(step) < stepIndex('design_ontology')) {
     await goToStep(workspaceId, 'design_ontology');
   }

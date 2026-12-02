@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StepBar } from '@/components/onboarding/step-bar';
+import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
 import { requireOnboarding } from '@/lib/onboarding/guard';
+import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
 // Signed-in page: wait for the session check rather than prerender a shell.
@@ -27,6 +29,14 @@ export default async function OnboardingStepPage({
   const context = await requireOnboarding();
   if (stepIndex(step) > stepIndex(context.step)) redirect(`/onboarding/${context.step}`);
   const item = ONBOARDING_STEPS.find((candidate) => candidate.id === step)!;
+  if (step === 'connect_supabase') {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <ConnectSupabaseStep view={await getConnectSupabaseView(context.workspaceId)} />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
       <StepBar current={step} />

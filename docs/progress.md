@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0 and 1 built; Raj is trying them in the browser.
-Next: part 2 (Connect Supabase).
+**Now:** Phase 2 parts 0–2 built; Raj is trying part 2 in the browser.
+Next: part 3 (Describe your business).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -164,7 +164,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 | --- | --- | --- |
 | 0 | Base and demo data | **built**, to be tried by Raj |
 | 1 | Login | **built**, to be tried by Raj |
-| 2 | Connect Supabase | open |
+| 2 | Connect Supabase | **built**, to be tried by Raj |
 | 3 | Describe the business | open |
 | 4 | Ontology Designer | open |
 | 5 | Preview the brain | open |
@@ -184,10 +184,10 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] First visit to onboarding creates the owner's workspace (`src/lib/workspace/owner.ts`)
 
 ### Part 2 — Connect Supabase
-- [ ] Screen: instructions + the read-only SQL script to copy; paste the connection string
-- [ ] Check: connects, is read-only (a write is refused), EU region, scope limits (`public`, ≤ ~25 tables)
-- [ ] Store encrypted; run discovery; show the tables found
-- [ ] Automatic sensitive-column flags (names + samples), owner can change them
+- [x] Screen: instructions + the read-only SQL script to copy (password per workspace, derived, never stored); paste the connection string (`src/components/onboarding/connect-supabase-step.tsx`)
+- [x] Check: pooler URI with `anlio_readonly.<ref>`, EU region, read-only proven by privileges (no superuser/bypass RLS, no CREATE, no write grants, read-only default; we never try a write), `public` only, ≤ 25 tables (`src/lib/supabase/connection-string.ts`, `access-check.ts`)
+- [x] Store encrypted; run discovery; show the tables found; tables that look empty become warnings
+- [x] Automatic column flags from column names (`column-flags.ts`; samples not read), owner can change them; saved to the `supabase` draft, then on to Describe your business
 
 ### Part 3 — Describe the business
 - [ ] Text box or PDF upload (PDF → text, not stored)
@@ -317,3 +317,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Step 10: engine, memory index, `brain:build`, `cognee:ask`. Exit check passes on small data. Supabase added to `check:infra` (8/8). **Phase 1 done.** |
 | 2026-12-02 | Phase 2 planned in 8 parts, backend and frontend together. Added: Cognee compile, business pack, review screen, consultancy demo data, preview cleanup, scope limits. |
 | 2026-12-02 | Phase 2 parts 0–1: shadcn/ui, onboarding state and guard, consultancy demo (Supabase + Notion), Neon Auth login and password reset. Prettier added. Raj tests the major flows himself. |
+| 2026-12-02 | Phase 2 part 2: Connect Supabase (URI checks, read-only proof by privileges, discovery, column flags, routes with `{ error }` handling). |

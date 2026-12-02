@@ -62,7 +62,7 @@ Removed so the code matches plan v2 (recoverable from git, commit `f4ac7d1`):
 
 Kept: infrastructure, Notion client and deletion adapters, deletion job and
 sweeper, `NOTION_TOKEN` as the local-development fallback. The Notion deletion
-test now creates throwaway child pages under `NOTION_TEST_PARENT_PAGE_ID`
+test now creates throwaway child pages under `NOTION_DEMO_PARENT_PAGE_ID`
 (test-only, optional; the suite skips without it).
 
 Outside the code: the old "NordHaus Support System" Notion page (19 databases)

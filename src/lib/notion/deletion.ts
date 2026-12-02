@@ -1,10 +1,10 @@
 import { clientForToken, notionCall } from './client';
+import { getEnv } from '@/lib/config/env';
 import { logger } from '@/lib/logging/logger';
 
 /** Revokes a client's OAuth token, so nothing can be written to their Notion again. */
 export async function revokeNotionToken(token: string): Promise<void> {
-  const clientId = process.env.NOTION_OAUTH_CLIENT_ID;
-  const clientSecret = process.env.NOTION_OAUTH_CLIENT_SECRET;
+  const { NOTION_OAUTH_CLIENT_ID: clientId, NOTION_OAUTH_CLIENT_SECRET: clientSecret } = getEnv();
 
   if (!clientId || !clientSecret) {
     throw new Error('NOTION_OAUTH_CLIENT_ID / _SECRET not set; cannot revoke the stored token');

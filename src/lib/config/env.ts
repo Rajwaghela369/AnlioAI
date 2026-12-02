@@ -11,6 +11,9 @@ const booleanish = z
   .optional()
   .transform((v) => (v === undefined ? true : v === 'true' || v === '1'));
 
+/** Optional variable; an empty value in .env counts as not set. */
+const optional = <T extends z.ZodType>(type: T) => z.preprocess((v) => v || undefined, type.optional());
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
@@ -18,22 +21,33 @@ const schema = z.object({
 
   DATABASE_URL: z.string().url(),
 
-  // 32 bytes, base64 — AES-256-GCM master key for session credentials.
+  // Public base URL of the app, for OAuth redirects and links.
+  APP_URL: z.string().url().default('http://localhost:3000'),
+
+  // Neon Auth (managed Better Auth): Console → Auth → Project Info.
+  NEON_AUTH_BASE_URL: optional(z.string().url()),
+  NEON_AUTH_COOKIE_SECRET: optional(z.string().min(32)),
+
+  // 32 bytes, base64 — AES-256-GCM master key for stored credentials.
   SESSION_MASTER_KEY: z
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, {
       message: 'SESSION_MASTER_KEY must be 32 bytes encoded as base64',
     }),
 
+  // Notion internal integration, for local development and demo setup.
+  NOTION_TOKEN: optional(z.string().min(1)),
+  // A page shared with that integration; demo databases and test pages go under it.
+  NOTION_DEMO_PARENT_PAGE_ID: optional(z.string().min(1)),
+  // Notion public integration, for clients connecting their own workspace.
+  NOTION_OAUTH_CLIENT_ID: optional(z.string().min(1)),
+  NOTION_OAUTH_CLIENT_SECRET: optional(z.string().min(1)),
+
+  // Admin connections to our own demo Supabase projects; seed and setup scripts only.
+  DEMO_SUPABASE_ADMIN_URL: optional(z.string().url()),
+  DEMO_CONSULTANCY_SUPABASE_ADMIN_URL: optional(z.string().url()),
+
   // Cognee Cloud: per-tenant host, no /api suffix.
-  // Internal integration on our own workspace, for local development of the
-  // back office. Client businesses connect their own workspace through OAuth
-  // (Phase 2), decrypted per call.
-  NOTION_TOKEN: z.string().min(1).optional(),
-
-  // Admin connection to our own demo Supabase; used only by the seed script.
-  DEMO_SUPABASE_ADMIN_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
-
   COGNEE_BASE_URL: z.string().url(),
   COGNEE_API_KEY: z.string().min(1),
   COGNEE_TENANT_ID: z.string().min(1),
@@ -100,9 +114,16 @@ export function checkEuRegions(e: Env = getEnv()): RegionFinding[] {
     });
   }
 
-  const supabaseHost = e.DEMO_SUPABASE_ADMIN_URL ? safeHost(e.DEMO_SUPABASE_ADMIN_URL) : undefined;
-  if (supabaseHost && !/(^|[.-])eu-/.test(supabaseHost)) {
-    findings.push({ service: 'Supabase', detail: `host "${supabaseHost}" is not in an EU region` });
+  for (const url of [e.DEMO_SUPABASE_ADMIN_URL, e.DEMO_CONSULTANCY_SUPABASE_ADMIN_URL]) {
+    const host = url ? safeHost(url) : undefined;
+    if (host && !/(^|[.-])eu-/.test(host)) {
+      findings.push({ service: 'Supabase', detail: `host "${host}" is not in an EU region` });
+    }
+  }
+
+  const authHost = e.NEON_AUTH_BASE_URL ? safeHost(e.NEON_AUTH_BASE_URL) : undefined;
+  if (authHost && !EU_NEON_HINTS.some((hint) => authHost.includes(hint))) {
+    findings.push({ service: 'Neon Auth', detail: `host "${authHost}" does not name an EU region` });
   }
 
   // Cognee Cloud hosts are tenant-<id>.aws|gcp.cognee.ai — the region is not in

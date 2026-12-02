@@ -8,6 +8,7 @@ function env(overrides: Partial<Env> = {}): Env {
     LOG_LEVEL: 'info',
     ENFORCE_EU_REGIONS: true,
     DATABASE_URL: 'postgresql://u:p@ep-x.eu-central-1.aws.neon.tech/db',
+    APP_URL: 'http://localhost:3000',
     SESSION_MASTER_KEY: randomBytes(32).toString('base64'),
     NOTION_TOKEN: undefined,
     COGNEE_BASE_URL: 'https://tenant-abc123.aws.cognee.ai',

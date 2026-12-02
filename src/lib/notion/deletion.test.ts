@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { clientForToken, notionCall } from './client';
 import { deleteNotionPage } from './deletion';
 
-// Live: creates throwaway pages under NOTION_TEST_PARENT_PAGE_ID and archives them.
+// Live: creates throwaway pages under NOTION_DEMO_PARENT_PAGE_ID and archives them.
 const token = process.env.NOTION_TOKEN;
-const parentPageId = process.env.NOTION_TEST_PARENT_PAGE_ID;
+const parentPageId = process.env.NOTION_DEMO_PARENT_PAGE_ID;
 const describeLive = token && parentPageId ? describe : describe.skip;
 
 const pages: string[] = [];

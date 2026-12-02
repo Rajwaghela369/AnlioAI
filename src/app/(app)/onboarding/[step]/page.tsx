@@ -2,7 +2,9 @@ import { notFound, redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StepBar } from '@/components/onboarding/step-bar';
 import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
+import { DescribeBusinessStep } from '@/components/onboarding/describe-business-step';
 import { requireOnboarding } from '@/lib/onboarding/guard';
+import { getDescribeBusinessView } from '@/lib/onboarding/brief-step';
 import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
@@ -34,6 +36,14 @@ export default async function OnboardingStepPage({
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
         <StepBar current={step} />
         <ConnectSupabaseStep view={await getConnectSupabaseView(context.workspaceId)} />
+      </div>
+    );
+  }
+  if (step === 'describe_business') {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <DescribeBusinessStep view={await getDescribeBusinessView(context.workspaceId)} />
       </div>
     );
   }

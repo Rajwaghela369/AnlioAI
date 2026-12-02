@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–2 built; Raj is trying part 2 in the browser.
-Next: part 3 (Describe your business).
+**Now:** Phase 2 parts 0–3 built; Raj is trying part 3 in the browser.
+Next: part 4 (Ontology Designer).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -165,7 +165,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 0 | Base and demo data | **built**, to be tried by Raj |
 | 1 | Login | **built**, to be tried by Raj |
 | 2 | Connect Supabase | **built**, to be tried by Raj |
-| 3 | Describe the business | open |
+| 3 | Describe the business | **built**, to be tried by Raj |
 | 4 | Ontology Designer | open |
 | 5 | Preview the brain | open |
 | 6 | Notion and back office | open |
@@ -190,9 +190,9 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Automatic column flags from column names (`column-flags.ts`; samples not read), owner can change them; saved to the `supabase` draft, then on to Describe your business
 
 ### Part 3 — Describe the business
-- [ ] Text box or PDF upload (PDF → text, not stored)
-- [ ] AI drafts: business summary, rule sentences, business pack (tone, greeting, languages, what the agent may say)
-- [ ] Owner edits and confirms each; saved as drafts
+- [x] Text box or PDF upload (PDF → text with `unpdf`, ≤ 5 MB, not stored; scanned PDFs refused with a plain message)
+- [x] AI drafts summary, rule sentences and business pack with LangChain `createAgent` + `responseFormat` (Zod, `toolStrategy` retries a malformed answer); Gemini on the platform key; traced to Langfuse with the workspace as session (`src/instrumentation.ts`, `src/lib/agents/model.ts`, `brief-agent.ts`)
+- [x] Owner edits and confirms each; saved as the `brief` draft, then on to Design the ontology
 
 ### Part 4 — Ontology Designer
 - [ ] First draft from discovery + brief (Zod-valid, checked against the schema)
@@ -318,3 +318,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 planned in 8 parts, backend and frontend together. Added: Cognee compile, business pack, review screen, consultancy demo data, preview cleanup, scope limits. |
 | 2026-12-02 | Phase 2 parts 0–1: shadcn/ui, onboarding state and guard, consultancy demo (Supabase + Notion), Neon Auth login and password reset. Prettier added. Raj tests the major flows himself. |
 | 2026-12-02 | Phase 2 part 2: Connect Supabase (URI checks, read-only proof by privileges, discovery, column flags, routes with `{ error }` handling). |
+| 2026-12-02 | Phase 2 part 3: Describe your business (PDF text, LangChain `createAgent` with structured output, Langfuse tracing in the Next app). |

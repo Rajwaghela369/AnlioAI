@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { MarkdownEditor, type EditorTab } from './markdown-editor';
 import {
   briefDraftSchema,
   continueBriefSchema,
@@ -31,6 +32,7 @@ type EditableListProps = {
 
 export function DescribeBusinessStep({ view }: Props) {
   const [sourceText, setSourceText] = useState(view.draft?.sourceText ?? '');
+  const [editorTab, setEditorTab] = useState<EditorTab>(hasSavedText(view) ? 'preview' : 'write');
   const [draft, setDraft] = useState<BriefDraft | null>(view.draft);
   const [summary, setSummary] = useState(view.draft?.summary ?? '');
   const [rules, setRules] = useState(view.draft?.rules ?? []);
@@ -108,6 +110,7 @@ export function DescribeBusinessStep({ view }: Props) {
         return;
       }
       setSourceText(body.text.slice(0, MAX_BRIEF_CHARS));
+      setEditorTab('preview');
     } catch {
       setError('We could not reach the PDF reader. Check your connection and try again.');
     } finally {
@@ -197,13 +200,14 @@ export function DescribeBusinessStep({ view }: Props) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="business-description">Business description</Label>
-            <Textarea
+            <MarkdownEditor
               id="business-description"
-              className="min-h-40"
               value={sourceText}
+              onChange={setSourceText}
+              tab={editorTab}
+              onTabChange={setEditorTab}
               maxLength={MAX_BRIEF_CHARS}
-              onChange={(event) => setSourceText(event.target.value)}
-              placeholder="We help…"
+              placeholder={PLACEHOLDER}
             />
             <p className="text-right text-xs text-muted-foreground">
               {sourceText.length.toLocaleString()} / {MAX_BRIEF_CHARS.toLocaleString()}
@@ -379,6 +383,23 @@ function isNextResponse(value: unknown): value is { next: string } {
     value.next.length > 0
   );
 }
+
+function hasSavedText(view: DescribeBusinessView) {
+  return Boolean(view.draft?.sourceText.trim());
+}
+
+const PLACEHOLDER = `## What we do
+We help …
+
+## Our customers
+…
+
+## Our rules
+- Refunds over €200 need a manager's approval
+- …
+
+## How we sound
+Friendly and clear. We answer in English and …`;
 
 async function responseError(response: Response, fallback: string): Promise<string> {
   try {

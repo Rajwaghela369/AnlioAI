@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db/client';
+import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
 import type { Prisma } from '@/generated/prisma/client';
 import { isStepId, stepIndex, type OnboardingStepId } from './steps';
@@ -41,6 +42,18 @@ export async function goToStep(workspaceId: string, to: OnboardingStepId): Promi
     touchWorkspace(workspaceId),
   ]);
   logger.info('onboarding.step', { workspace_id: workspaceId, step: to });
+}
+
+/** For step APIs: refuses work on a step the owner has not reached yet. */
+export async function requireStepReached(
+  workspaceId: string,
+  needed: OnboardingStepId,
+): Promise<OnboardingStepId> {
+  const { step } = await getOnboarding(workspaceId);
+  if (stepIndex(step) < stepIndex(needed)) {
+    throw new HttpError(409, 'Finish the earlier steps first.');
+  }
+  return step;
 }
 
 /** Keeps the workspace from being swept as abandoned while the owner is active. */

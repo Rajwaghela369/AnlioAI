@@ -3,8 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StepBar } from '@/components/onboarding/step-bar';
 import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
 import { DescribeBusinessStep } from '@/components/onboarding/describe-business-step';
+import { DesignOntologyStep } from '@/components/onboarding/design-ontology-step';
 import { requireOnboarding } from '@/lib/onboarding/guard';
 import { getDescribeBusinessView } from '@/lib/onboarding/brief-step';
+import { getDesignOntologyView } from '@/lib/onboarding/ontology-step';
 import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
@@ -44,6 +46,14 @@ export default async function OnboardingStepPage({
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
         <StepBar current={step} />
         <DescribeBusinessStep view={await getDescribeBusinessView(context.workspaceId)} />
+      </div>
+    );
+  }
+  if (step === 'design_ontology') {
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <DesignOntologyStep view={await getDesignOntologyView(context.workspaceId)} />
       </div>
     );
   }

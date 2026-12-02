@@ -15,14 +15,17 @@ export function checkOntologyAgainstSchema(ontology: Ontology, schema: Discovere
     }
     const used = [type.key, type.displayKey, type.dateColumn, ...type.fields.map((f) => f.column)];
     for (const column of used) {
-      if (column && !columns.has(column)) problems.push(`${type.name}: column "${type.table}.${column}" not found`);
+      if (column && !columns.has(column))
+        problems.push(`${type.name}: column "${type.table}.${column}" not found`);
     }
   }
 
   for (const relation of ontology.relations) {
     const from = types.get(relation.from);
     if (from && !tables.get(from.table)?.has(relation.column)) {
-      problems.push(`Relation ${relation.name}: column "${from.table}.${relation.column}" not found`);
+      problems.push(
+        `Relation ${relation.name}: column "${from.table}.${relation.column}" not found`,
+      );
     }
   }
 

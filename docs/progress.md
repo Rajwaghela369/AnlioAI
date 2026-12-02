@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–3 built; Raj is trying part 3 in the browser.
-Next: part 4 (Ontology Designer).
+**Now:** Phase 2 parts 0–3 and 4a built; Raj is trying 4a in the browser.
+Next: 4b (designer chat with tools and undo).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -166,7 +166,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 1 | Login | **built**, to be tried by Raj |
 | 2 | Connect Supabase | **built**, to be tried by Raj |
 | 3 | Describe the business | **built**, to be tried by Raj |
-| 4 | Ontology Designer | open |
+| 4 | Ontology Designer | 4a **built** (draft + diagram), to be tried by Raj; 4b chat, 4c Cognee compile open |
 | 5 | Preview the brain | open |
 | 6 | Notion and back office | open |
 | 7 | Review, build, ready | open |
@@ -195,10 +195,10 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Owner edits and confirms each; saved as the `brief` draft, then on to Design the ontology
 
 ### Part 4 — Ontology Designer
-- [ ] First draft from discovery + brief (Zod-valid, checked against the schema)
+- [x] First draft (4a): structure from the database in code (`ontology/skeleton.ts`), names/roles/descriptions from one AI call (`draft-agent.ts`), merged so the AI cannot add tables or columns (`merge.ts`), checked in plain words (`validate.ts`); React Flow + dagre diagram with privacy markers
 - [ ] Designer agent with tools only: add/rename/remove type, set role, add/remove field, set privacy, add/remove relation; each with an explanation
 - [ ] Chat screen + live React Flow diagram; undo
-- [ ] Validation errors shown in plain words; limit ≤ 15 types
+- [x] Validation errors shown in plain words; limit ≤ 15 types; step-1 sensitive flags must stay sensitive
 - [ ] Compile for Cognee (`graphModel`, ontology file) behind a switch
 
 ### Part 5 — Preview the brain
@@ -320,3 +320,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 part 2: Connect Supabase (URI checks, read-only proof by privileges, discovery, column flags, routes with `{ error }` handling). |
 | 2026-12-02 | Phase 2 part 3: Describe your business (PDF text, LangChain `createAgent` with structured output, Langfuse tracing in the Next app). |
 | 2026-12-02 | Agents switched from Gemini to OpenAI (`gpt-5.4-mini`, Responses API, low reasoning) through LangChain: `gemini-3-flash-preview` answered 503 or not at all in about half the runs; OpenAI drafts the brief in ~4 s. No-credit errors fail fast (`quota_exhausted`). |
+| 2026-12-02 | Phase 2 part 4a: ontology first draft (database structure in code, AI names/roles only, merged and validated) and diagram. Shared `structuredAgent` runner for one-shot structured AI calls. |

@@ -1,8 +1,7 @@
-import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
 import { runBriefAgent } from './brief-agent';
 import { briefDraftSchema, type BriefDraft, type DescribeBusinessView } from './brief-types';
-import { getOnboarding, goToStep, saveDraft } from './state';
+import { getOnboarding, goToStep, requireStepReached, saveDraft } from './state';
 import { stepIndex } from './steps';
 import { getSupabaseDraft } from './supabase-step';
 
@@ -18,7 +17,7 @@ export async function getDescribeBusinessView(workspaceId: string): Promise<Desc
 
 /** Drafts summary, rules and business pack, and saves them at once so a reload doesn't lose them. */
 export async function draftBrief(workspaceId: string, text: string): Promise<BriefDraft> {
-  await requireStep(workspaceId, 'describe_business');
+  await requireStepReached(workspaceId, 'describe_business');
   const tables = (await getSupabaseDraft(workspaceId))?.tables.map((t) => t.name) ?? [];
   const output = await runBriefAgent(workspaceId, text, tables);
   const draft: BriefDraft = { sourceText: text, ...output };
@@ -27,18 +26,12 @@ export async function draftBrief(workspaceId: string, text: string): Promise<Bri
   return draft;
 }
 
-async function requireStep(workspaceId: string, needed: 'describe_business') {
-  const { step } = await getOnboarding(workspaceId);
-  if (stepIndex(step) < stepIndex(needed)) throw new HttpError(409, 'Connect your database first.');
-}
-
 export async function confirmBrief(
   workspaceId: string,
   brief: BriefDraft,
 ): Promise<{ next: string }> {
-  await requireStep(workspaceId, 'describe_business');
+  const step = await requireStepReached(workspaceId, 'describe_business');
   await saveDraft(workspaceId, 'brief', brief);
-  const { step } = await getOnboarding(workspaceId);
   if (stepIndex(step) < stepIndex('design_ontology')) {
     await goToStep(workspaceId, 'design_ontology');
   }

@@ -219,8 +219,6 @@ part is replaced by Supabase.
 - **`gemini-3-flash-preview` is a preview model** and will be retired.
 - **Notion has no hard delete through the API**; archiving moves pages to the
   trash, emptied after 30 days.
-- **Test timeouts:** the real-Neon tests in `deletion.test.ts` can exceed
-  Vitest's 5s default; they pass at 30s.
 
 ---
 

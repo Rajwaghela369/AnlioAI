@@ -64,7 +64,7 @@ and pings Neon, Cognee Cloud, Gemini (chat and embeddings) and Langfuse.
 
 | Service | Notes |
 | --- | --- |
-| Neon Postgres | EU region (`eu-central-1`, `eu-west-2`, `eu-west-3`); the region is in the host name. Our own database: accounts, workspaces, session management, never business records. Needs the pooled URL (`DATABASE_URL`) and the unpooled one (`DIRECT_URL`) |
+| Neon Postgres | EU region (`eu-central-1`, `eu-west-2`, `eu-west-3`); the region is in the host name. Our own database: accounts, workspaces, the memory index, never business records. Needs the pooled URL (`DATABASE_URL`) and the unpooled one (`DIRECT_URL`) |
 | Cognee Cloud | EU workspace. API base URL, Tenant ID and an API key from Connect → API Keys. Gemini as both LLM and embedding provider |
 | Google Gemini | One platform API key (Google AI Studio), also configured in the Cognee workspace |
 | Langfuse | EU region: `https://cloud.langfuse.com` |
@@ -175,5 +175,3 @@ scripts/                  one-off and check scripts
 - `prisma init` writes agent instruction files into `.claude/skills`,
   `.windsurf/skills` and `.agents/`, fetched from GitHub. They were removed;
   `npx prisma init` would bring them back.
-- The real-Neon tests in `src/lib/session/deletion.test.ts` can exceed Vitest's
-  5s default timeout; they pass at 30s.

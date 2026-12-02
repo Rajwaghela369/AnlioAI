@@ -9,7 +9,7 @@ Notion, explains every decision, and keeps learning.
 
 **Status:** plan v2 agreed on 2 Dec 2026. Phase 1 (Foundation and data) is in
 progress: infrastructure, encryption, the deletion job and the Notion client are
-built; the first-plan code cleanup is awaiting approval.
+built and the first-plan code is removed; next is the workspace model.
 The plan is [docs/mvp-project-plan.md](docs/mvp-project-plan.md); what is built
 and decided is tracked in [docs/progress.md](docs/progress.md).
 
@@ -92,9 +92,6 @@ visible in the tenant URL, so it is declared in `COGNEE_REGION`.
 | `npm run db:deploy` | Apply pending migrations (CI, deploy) |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:studio` | Browse the database |
-
-`notion:schema`, `notion:verify` and `seed:nordhaus` belong to plan v1 (NordHaus
-business data in Notion) and are proposed for removal; don't build on them.
 
 ## Layout
 

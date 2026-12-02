@@ -10,7 +10,6 @@ function env(overrides: Partial<Env> = {}): Env {
     DATABASE_URL: 'postgresql://u:p@ep-x.eu-central-1.aws.neon.tech/db',
     SESSION_MASTER_KEY: randomBytes(32).toString('base64'),
     NOTION_TOKEN: undefined,
-    NORDHAUS_ROOT_PAGE_ID: undefined,
     COGNEE_BASE_URL: 'https://tenant-abc123.aws.cognee.ai',
     COGNEE_API_KEY: 'cognee-test-key',
     COGNEE_TENANT_ID: 'tenant-abc123',

@@ -7,11 +7,10 @@ import { logger } from '@/lib/logging/logger';
  *
  * Two kinds of caller, one client:
  *
- * - **Our own demo (NordHaus).** Uses `NOTION_TOKEN`, an internal integration
- *   on our workspace. This is what the seed script and the Notion data source
- *   use in Phase 1.
- * - **A client business.** Brings its own workspace through OAuth in Phase 5,
- *   and its token is decrypted from the session per call. `clientForToken` is
+ * - **Local development.** Uses `NOTION_TOKEN`, an internal integration on our
+ *   own workspace.
+ * - **A client business.** Connects its own workspace through OAuth (Phase 2),
+ *   and its token is decrypted per call. `clientForToken` is
  *   that path, the same shape as Gemini's.
  *
  * Notion allows roughly three requests per second per integration and answers

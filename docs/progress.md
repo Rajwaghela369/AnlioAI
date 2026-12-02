@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** plan v2 agreed. Next: clean up the code that belongs to the first plan,
-then start Phase 1 with the workspace model.
+**Now:** plan v2 agreed and the first-plan code removed. Next: Phase 1 step 5,
+the workspace model.
 
 | Phase | State |
 | --- | --- |
@@ -40,7 +40,7 @@ then start Phase 1 with the workspace model.
 | 1 | Infrastructure (env, EU regions, logging, encryption, clients, `check:infra`) | **done** (Supabase to be added to `check:infra`) |
 | 2 | Deletion job, sweeper, worker | **done**, to be adapted to the workspace model |
 | 3 | Notion client and deletion adapters (back office) | **done**, kept |
-| 4 | Cleanup of first-plan code (see below) | **awaiting approval** |
+| 4 | Cleanup of first-plan code (see below) | **done** |
 | 5 | Workspace model replacing the 7-day session model | open |
 | 6 | Demo business in Supabase (NordHaus in `public`, seeded) | open |
 | 7 | Read-only role script; encrypted connection string | open |
@@ -48,9 +48,9 @@ then start Phase 1 with the workspace model.
 | 9 | Ontology format (Zod) + hand-written NordHaus ontology | open |
 | 10 | Engine: ontology + Supabase → Cognee, memory index, `cognee:ask` | open |
 
-### Cleanup proposed (step 4)
+### Cleanup (step 4, done 2 Dec 2026)
 
-To be removed, so the code matches plan v2 (all recoverable from git):
+Removed so the code matches plan v2 (recoverable from git, commit `f4ac7d1`):
 
 - `src/lib/notion/nordhaus.ts`, `src/lib/notion/seed-nordhaus.ts`
 - `scripts/notion-schema.ts`, `scripts/notion-verify.ts`, `scripts/seed-nordhaus.ts`
@@ -60,7 +60,9 @@ To be removed, so the code matches plan v2 (all recoverable from git):
 - The Next.js starter page and `public/*.svg`
 
 Kept: infrastructure, Notion client and deletion adapters, deletion job and
-sweeper, `NOTION_TOKEN` as the local-development fallback.
+sweeper, `NOTION_TOKEN` as the local-development fallback. The Notion deletion
+test now creates throwaway child pages under `NOTION_TEST_PARENT_PAGE_ID`
+(test-only, optional; the suite skips without it).
 
 Outside the code: the old "NordHaus Support System" Notion page (19 databases)
 is left untouched until Phase 2 creates a fresh back office; then it can be
@@ -179,3 +181,4 @@ part is replaced by Supabase.
 | 2026-11-25 | Step 3: deletion job, sweeper and worker; pg adapter after the concurrency test exposed Neon HTTP. Verified end to end. |
 | 2026-11-28 | Status check: typecheck and lint clean; 48/48 tests pass at a 30s timeout. Minimal-testing approach agreed. |
 | 2026-12-02 | Plan v2 agreed phase by phase: Supabase read-only + Notion back office, client-designed ontology, Neon Auth, 7 phases. Plan and progress rewritten. |
+| 2026-12-02 | Step 4: first-plan code removed (NordHaus Notion map and seed, schema scripts, starter page). Typecheck and lint clean. |

@@ -2,22 +2,22 @@ import 'dotenv/config';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { clientForToken, notionCall } from './client';
 import { deleteNotionPage } from './deletion';
-import { NORDHAUS } from './nordhaus';
 import { disconnectDb, getDb } from '@/lib/db/client';
 import { createSession, registerResource } from '@/lib/session/service';
 import type { Session } from '@/generated/prisma/client';
 
 /**
- * Against the real NordHaus workspace.
+ * Against a real Notion workspace.
  *
  * The deletion job's promise is that a registered page is actually gone, so
  * this exercises the real page archive and the read-back that confirms it. The
- * pages are created here and removed in the same test, in the Tickets database,
- * marked clearly as test rows.
+ * pages are created here, as children of NOTION_TEST_PARENT_PAGE_ID, and
+ * removed in the same test.
  */
 
 const token = process.env.NOTION_TOKEN;
-const describeLive = token ? describe : describe.skip;
+const parentPageId = process.env.NOTION_TEST_PARENT_PAGE_ID;
+const describeLive = token && parentPageId ? describe : describe.skip;
 
 const pages: string[] = [];
 const sessions: string[] = [];
@@ -33,19 +33,15 @@ async function testSession(): Promise<Session> {
   return s;
 }
 
-/** A throwaway ticket row to archive. */
+/** A throwaway child page to archive. */
 async function createTestPage(label: string): Promise<string> {
-  const spec = NORDHAUS.tickets;
   const notion = clientForToken(token!);
 
   const page = await notionCall('test.pages.create', () =>
     notion.pages.create({
-      parent: { type: 'data_source_id', data_source_id: spec.dataSourceId },
+      parent: { type: 'page_id', page_id: parentPageId! },
       properties: {
-        [spec.title]: { title: [{ type: 'text', text: { content: label } }] },
-        [spec.props.summary]: {
-          rich_text: [{ type: 'text', text: { content: 'Created by an automated test.' } }],
-        },
+        title: { title: [{ type: 'text', text: { content: label } }] },
       },
     }),
   );

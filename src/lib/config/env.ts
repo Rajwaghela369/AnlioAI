@@ -26,12 +26,10 @@ const schema = z.object({
     }),
 
   // Cognee Cloud: per-tenant host, no /api suffix.
-  // Internal integration on our own workspace, for the NordHaus demo and the
-  // seed script. Client businesses bring their own token through OAuth in
-  // Phase 5, decrypted from the session per call.
+  // Internal integration on our own workspace, for local development of the
+  // back office. Client businesses connect their own workspace through OAuth
+  // (Phase 2), decrypted per call.
   NOTION_TOKEN: z.string().min(1).optional(),
-  // The "NordHaus Support System" page that holds the 18 demo databases.
-  NORDHAUS_ROOT_PAGE_ID: z.string().min(1).optional(),
 
   COGNEE_BASE_URL: z.string().url(),
   COGNEE_API_KEY: z.string().min(1),

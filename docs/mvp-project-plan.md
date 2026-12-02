@@ -1,537 +1,402 @@
-# Adaptive Context-Graph Support Agent — MVP Project Plan
+# Anlio AI — MVP Project Plan
 
-Nov 25, 2026 · @Raj
+Version 2 · 2 Dec 2026 · @Raj
+Replaces the first plan of 25 Nov 2026 (in git history). What is actually built,
+and the decisions made along the way, are tracked in [progress.md](progress.md).
 
 ## Overview
 
-We are building an adaptable customer support agent that any business can set up from its own data. It remembers every customer, follows the business's rules, hands sensitive work to people in Notion, and explains every decision.
-
-**The problem.** Most support bots start every conversation from zero, give different answers to similar cases, cannot explain their decisions, and must be rebuilt for each business.
+An adaptable customer support agent that any business can set up from its own
+data. A business owner signs up, connects their **Supabase** (read-only) and
+their **Notion** (as the back office), designs their own **ontology** by
+chatting with the Onboarding Agent, and gets a support agent with a **Cognee**
+brain that remembers every customer, follows the business's rules, hands
+sensitive work to people in Notion, explains every decision, and keeps learning.
 
 **What the MVP shows**
 
-1. A **front-line agent** that chats with customers (text and images), remembers them across sessions through a **Cognee** context graph, and answers or acts within clear rules.
-2. A **human back office in Notion**: anything sensitive, such as payments, refunds or invoices, becomes a request that a person completes; the customer is told it was initiated and is informed by email.
-3. **Back-office agents** that brief staff, write reports, check quality and draft knowledge, connected to the data through MCP.
-4. An **Onboarding Agent** that reads a business's Notion or Supabase data and its agent brief, proposes a support setup, and tests it on simulated customers.
-5. **Two demo businesses** on the same core to prove adaptability: an electronics shop and a study-abroad consultancy.
+1. **Onboarding by conversation.** The owner connects their data, and the
+   Onboarding Agent proposes an ontology and a back office that the owner
+   refines by chat and approves. No configuration by hand, no code changes per
+   business.
+2. **A front-line agent** that chats with customers (text and images), recalls
+   their history from the brain, and answers or acts within fixed rules.
+3. **A human back office in Notion.** Anything sensitive (refunds, payments,
+   invoices) becomes a request that a person completes; the customer is told it
+   was started and gets an email when it is done.
+4. **Back-office agents** that brief staff, write reports, check quality, draft
+   knowledge, and propose ontology changes.
+5. **A brain that learns over time**: conversations, decisions, feedback and
+   staff outcomes flow back into Cognee, and the ontology evolves with approval.
+6. **Two businesses on one core**: NordHaus Electronics and a study-abroad
+   consultancy, both onboarded through the same flow.
 
 **Design principles**
 
-- One core for every business; everything business-specific lives in a **domain pack**.
-- Support is organized by **case types** (inform, qualify, schedule, status, request, problem, hand-over), not by refunds alone.
-- LangChain agents where reasoning is needed; plain code and fixed rules where it is not.
-- Routing and approvals are deterministic **decision rules**, never the model's own choice.
-- The agent never moves money or changes records on its own in the MVP.
-- **Only three MCP plugins:** Cognee, Notion and Supabase. Everything is traced in **Langfuse**.
+- One core for every business. Everything business-specific comes from
+  onboarding: the ontology, the back-office mapping, the rules, the tone.
+- Support is organised by **case types**, not around refunds alone.
+- LangChain agents where reasoning is needed; plain code and fixed rules where
+  it is not. The AI proposes, the owner approves, code enforces.
+- Routing and approvals are deterministic **decision rules**, never the model's
+  own choice. The agent never moves money or changes records.
+- The client's Supabase is **read-only**. Everything the system writes goes to
+  the Notion back office (and to our own Neon and Cognee).
+- The customer ID always comes from the session, never from the model.
+- Working MVP, not a production system: minimal testing, tests added when a bug
+  appears, low AI-credit use.
 
 ## Architecture
 
-Customers talk to the front-line agent, staff work in Notion, and both sides share one memory in Cognee and one set of rules. The Onboarding Agent sets up the same core for a new business.
+```
+Business owner ──► Next.js app (login, onboarding, business home, customer chat)
+                          │
+                          ▼
+   Onboarding Agent ──► ontology + back-office mapping + rules (approved)
+                          │
+Customer chat ──► Front-line agent ──► tools ──► client Supabase (read-only, via ontology)
+                   │    ▲                  └──► Cognee brain (scoped recall)
+                   │    └── decision gate (fixed rules)
+                   ▼
+           Back-office adapter ──► client Notion (Requests, Decisions, Staff, Rules, Reports)
+                   │
+           events (Neon) ──► Worker ──► back-office agents, sync, consolidation, email
+```
 
-&#91;embedded content: MVP architecture · agents, core services, 3 MCP plugins, Langfuse\]
+| Store | Holds | Owner |
+| --- | --- | --- |
+| **Client Supabase** | The business's own records (customers, orders, applications…) | The client. We only read it, through a read-only role |
+| **Client Notion** | The back office: requests, decisions, staff, rules, reports | The client. Created or mapped during onboarding |
+| **Cognee Cloud** | The brain: facts, conversations, decisions, preferences, insights | Us, one dataset per business, erased on disconnect |
+| **Neon** (ours) | Accounts (Neon Auth), workspaces, encrypted connections, onboarding state, ontology versions, memory index, events, conversation checkpoints, deletion tracking | Us. Never shared with clients; holds no business records |
+| **Langfuse** | Traces of every agent run, tool call and rule evaluation | Us, erased with the workspace |
 
-Only the highlighted front-line agent talks to customers; it reaches data through its own TypeScript tools, while back-office agents and the Onboarding Agent use the MCP plugins.
-
-## Framework: case types and domain packs
-
-The core never hard-codes a business. It works with generic **case types** and **concepts**, and each business supplies a **domain pack** that fills them in.
+## Framework: case types, roles and the ontology
 
 **Seven case types**
 
-| Case type | Customer wants | Electronics shop (NordHaus) | Study-abroad consultancy |
+| Case type | Customer wants | NordHaus Electronics | Study-abroad consultancy |
 | --- | --- | --- | --- |
 | Inform | An answer from knowledge | "How long does delivery take?" | "Do I need a blocked account?" |
-| Qualify | Help choosing | Product advice | Recommend a consulting package |
-| Schedule | An appointment | Delivery or installation slot | Book, move or cancel a consultation |
-| Status | Know where things stand | "Where is my order?" | "Has my document review finished?" |
-| Request | Something done | Refund, replacement, invoice copy (human request) | Document upload, payment or invoice question (human request) |
+| Qualify | Help choosing | Product advice | Recommend a package |
+| Schedule | An appointment | Delivery or installation slot (as a request) | Consultation (as a request) |
+| Status | Know where things stand | "Where is my order?" | "What's my application status?" |
+| Request | Something done | Refund, replacement, invoice copy | Document or invoice question |
 | Problem | Something went wrong | Damaged or wrong item | Consultant has not replied |
-| Hand-over | A person | "I want to talk to someone" | Individual visa refusal question |
+| Hand-over | A person | "I want to talk to someone" | Individual visa question |
 
-**Generic concepts** that every pack maps its data to: Customer, Subject (order, application, booking …), Product or Service, Staff, Appointment, Document, Payment, Policy, Ticket.
+Calendars and bookings are out of scope for the MVP, so Schedule becomes a
+request to staff.
 
-**What a domain pack contains**
+**The ontology** is designed by each client during onboarding. It has the
+client's own types, fields and relations (Order, Application, Visa…). Each type
+can play one of nine **core roles** so that our generic tools work for any
+business:
 
-| Part | Example |
+Customer · Subject (what a case is about) · Product · Staff · Appointment ·
+Document · Payment · Policy · Ticket
+
+Two rules hold for every ontology: something must be **Customer** and something
+must be **Subject**. Our own memory types (Conversation, Decision, Preference,
+Insight) are locked and cannot be removed. Columns flagged sensitive never reach
+the agent or the brain.
+
+## The brain (Cognee)
+
+**Built from the ontology.** The engine reads the client's Supabase through the
+ontology, renders each record as a short dated document with its real IDs
+(`source`, `observedAt`, validity dates, `cust:<id>` tag, `ontology=v<n>` tag),
+and sends it to Cognee. `cognify` builds the graph using a `graphModel` (and an
+uploaded ontology file) compiled from the approved ontology.
+
+**Memory areas:** organization, customers, conversations, decisions, knowledge,
+insights (as Cognee node sets).
+
+**The learning loop**
+
+| Moment | Direction | Cognee route |
+| --- | --- | --- |
+| Source data changes | in | `add_text` / `update` + `cognify` (memory index in Neon maps record → document) |
+| Customer writes | out | `recall`, always scoped to the session's customer |
+| After each turn | in | `remember/entry` (session memory) |
+| After a decision or staff outcome | in | `add_text`, appended, never edited |
+| Every night | in | `improve`: distil conversations, preferences, review conflicts |
+| Contradictions | out | `conflicts` → a review item for staff in Notion |
+| 👍 / 👎 | in | feedback route |
+
+**Rules:** everything carries a source and a date; memory informs, rules decide;
+our code scopes every recall (Cognee tags are not access control).
+
+**The ontology evolves.** The system records signals (hand-overs for lack of
+information, 👎 reasons, unknown values, source schema changes). The weekly
+Ontology Steward turns them into proposals with evidence; the owner approves
+them in the app; a new ontology version is compiled and uploaded, and past
+conversations are backfilled. Low-risk changes (a new value or field) are one
+click; renames and merges rebuild the graph, with the cost shown first.
+
+## The back office in Notion
+
+Onboarding connects the client's Notion and satisfies a fixed **back-office
+contract**:
+
+| Database | Minimum fields |
 | --- | --- |
-| Domain config | Subject = Order; languages EN and DE; evidence = photos |
-| Case-type playbooks | Required info, tools, knowledge, done-when, hand-over-when per case type |
-| Decision rules | Stored in the Notion Decision Rules database |
-| Roles and owners | Support lead, finance, consultant, visa specialist |
-| Prompts and tone | Brand voice, form of address, forbidden topics |
-| Data mapping | Which Notion database or Supabase table is Customer, Subject and so on |
-| Knowledge | Policies, FAQs, price lists, loaded into Cognee |
-| Golden scenarios | Test conversations with expected outcomes |
+| **Requests** | title, type, status, customer, subject, amount, owner, outcome note, trace link |
+| **Decisions** | case, case type, outcome, rule, policy version, decided by, rationale, date |
+| **Staff & Roles** | name, email, role, request types handled, backup |
+| **Decision Rules** | rule, condition, action, approver, active |
 
-A pack can be written by hand or generated by the Onboarding Agent.
+Plus a **Reports** page for briefs and reports.
 
-## Technology stack
-
-Everything is TypeScript on Next.js: one app for the UI and server logic, a Node worker for long jobs, Google Gemini with the visitor's own API key, three MCP plugins and Langfuse.
-
-| Layer | Choice | Role |
-| --- | --- | --- |
-| Customer chat UI | Next.js app (React, TypeScript) | Customer chat with image upload; client onboarding, review and approval pages |
-| API | Next.js route handlers + Node worker | Route handlers: streaming chat, Notion webhooks, session actions. Worker: onboarding runs, polling, hourly sweeper, deletion jobs |
-| LLM | Google Gemini (multimodal) via the visitor's own API key | Reasoning, image checks, writing briefs and reports |
-| Agents | LangChain.js `createAgent` + middleware | Front-line agent, back-office agents, onboarding stages |
-| MCP client | `@langchain/mcp-adapters` (`MultiServerMCPClient`) | Loads MCP tools into the agents |
-| Memory | **Cognee** (MCP plugin) | Context graph (knowledge, customers, conversations, decisions, organization, insights); runs as its own service (Docker or Cognee Cloud), reached through its MCP server or API |
-| Business data and back office | **Notion** (MCP plugin + API) | Demo business 1 data; Calendar (availability, appointments, tasks); Inbox, Requests, Reports, QA Findings, Knowledge Drafts, Setup databases |
-| Business data | **Supabase** (MCP plugin, read-only) | Demo business 2 data |
-| Conversation state | LangGraph.js Postgres checkpointer on our Neon database | Pause and resume of conversations |
-| Observability | Langfuse (SDK) | Traces, sessions, scores, datasets |
-| Email | Simple transactional email service, or sent by staff | Outcome emails for human requests |
-| Structured outputs | Zod schemas | Every agent output in the onboarding pipeline is typed |
-
-**Runtime and hosting.** The whole codebase is TypeScript in one repository. The Next.js app (App Router) holds the UI, route handlers and server actions. Long-running work (onboarding runs, simulations, polling, the hourly sweeper and deletion jobs) runs in a Node worker from the same repository, because serverless functions have execution time limits. Both run on a Node host such as Railway, Render, Fly.io or a small VPS; if the app is hosted on Vercel instead, the hourly trigger uses Vercel Cron and long jobs move to a background job service such as Inngest or Trigger.dev.
-
-**Main libraries:** LangChain.js with `@langchain/google-genai` (Gemini) and `@langchain/mcp-adapters`, `@notionhq/client`, `@supabase/supabase-js`, the Neon serverless driver with Drizzle ORM, the Langfuse JS SDK, Zod, `@faker-js/faker` and Vitest.
-
-**Cognee** is itself a Python project, so it runs as a separate container (or Cognee Cloud) that our TypeScript code only calls; we write no Python.
-
-## Front-line agent
-
-One LangChain.js `createAgent` handles every customer conversation. It reaches business data only through TypeScript tools we write, and memory through Cognee, so a customer can never steer it into actions it is not allowed to take.
-
-**How a turn works**
-
-1. The router middleware recognizes the case type and loads that case type's skill (approved instructions from the Notion Agent Instructions database) and only the tools the skill allows.
-2. Context recall loads the customer's memory from Cognee.
-3. The agent answers, asks for missing information, or calls a tool.
-4. Before any request or action, the decision gate checks the decision rules.
-5. The decision-trace writer records what was decided and why.
-
-**Tools (generic, implemented per domain pack)**
-
-| Tool | Purpose | Safety |
-| --- | --- | --- |
-| `recall_context` | Customer history, open cases, similar past decisions | Scoped to the session's customer |
-| `lookup_subject` | Order, application or booking details | Scoped to the session's customer |
-| `get_policy` | The policy version that applies | Read only |
-| `search_knowledge` | Answers from FAQs and documents, with sources | Read only |
-| `analyze_evidence` | Image or document check: what it shows, completeness, match with the subject | Structured result with confidence |
-| `find_slots` / `book_slot` | Appointment handling (Schedule case type) | Notion Calendar database: free slots and bookings |
-| `create_request` | Human request for payments, refunds, invoices and similar | Collects the customer's email; never executes |
-| `hand_over` | Passes the case to a person with a summary | Always allowed |
-
-The customer ID always comes from the session, never from the model.
-
-**Middleware (in order):** input guardrail and PII redaction, case-type router, context recall, summarization of long chats, decision gate, output check, decision-trace writer, call limits.
-
-**Image input.** Customers can send photos and screenshots: damaged or wrong items, documents, receipts, error screens. The agent checks what the image shows and whether it is complete, never whether a document is authentic or legally valid. Low confidence or a mismatch always goes to a person.
-
-**Behaviour rules:** it states that it is an AI assistant, never promises an outcome it cannot guarantee, and offers a person at any time.
-
-## Memory and data
-
-Business records live in Notion or Supabase; Cognee holds the memory built from them, so agents recall context quickly and connect facts across conversations.
-
-| Store | Holds | Who writes |
-| --- | --- | --- |
-| **Notion** | Demo business 1 records (customers, products, orders, policies, tickets), decisions, events, decision rules, people and roles, and all back-office databases | Backend code and back-office agents |
-| **Supabase** | Demo business 2 records (students, applications, documents, packages) | Agents read it through MCP (read-only); only the backend writes, and only to its own support schema |
-| **Cognee** | Context graph: `knowledge`, `customers`, `conversations`, `decisions`, `organization`, `insights` | Sync job from Notion and Supabase; front-line agent; back-office agents |
-| Neon (our database) | LangChain checkpoints for paused conversations | Front-line agent runtime |
-
-**Decision traces.** Every decision or request is recorded with: case and customer, case type, outcome, amount if any, policy and version, rule fired, evidence (with image confidence), precedents, decided by (agent or a named person), rationale, timestamp and the Langfuse trace link. Traces are written to the Notion Decisions database and to Cognee, where they become precedents for similar future cases.
-
-**Sync.** A sync job loads new and changed records from Notion and Supabase into Cognee with typed data models, so key entities are exact rather than guessed by extraction.
-
-### Data source mode: Notion or Supabase
-
-Each business chooses where its business data lives, and the whole system adapts to that choice; agents, skills, rules and the back office stay the same.
-
-|  | Notion mode | Supabase mode |
-| --- | --- | --- |
-| Business data | The business's own Notion databases | The business's own Supabase tables |
-| Back office for staff | Same Notion workspace | Notion workspace |
-| Where the system writes | Dedicated support databases in their Notion: Tickets, Inbox with Requests, Calendar, Decisions, Events | A dedicated `support` schema in their Supabase, mirrored to the Notion back office |
-| Front-line reads | TypeScript tools over the Notion API | TypeScript tools over Supabase (read-only role) |
-| Back-office reads | Notion MCP | Supabase MCP (read-only) and Notion MCP |
-| Sync needed | Only Notion → Cognee | Supabase ↔ Notion and both → Cognee |
-| Demo business | NordHaus Electronics (own demo), or a client's Notion | A client's own Supabase project |
-
-**How the code adapts.** All data access goes through one TypeScript interface, `DataSource`, with methods such as `getCustomer`, `lookupSubject`, `listFreeSlots`, `bookSlot`, `createRequest`, `recordDecision` and `listChangesSince`. Two implementations exist: `NotionDataSource` and `SupabaseDataSource`. The session's mode, set during onboarding, decides which one the tools use, so the agents and skills never need to know where the data lives.
-
-**In Notion mode** the system never writes into the business's own databases; it writes only to the support databases it created, and links to their records through relations. Because data and back office share one workspace, the Notion-to-Supabase sync below is not needed.
-
-Mixing both sources for one business is out of scope for the MVP.
-
-### Writing back and keeping Notion and Supabase in sync
-
-When a business keeps its data in Supabase, Supabase stays the official record, staff work in the Notion back office, and the backend keeps the two in step. Agents never write to Supabase themselves.
-
-**Where writes go**
-
-- The backend writes only to a separate `support` schema in the business's Supabase: `support.tickets`, `support.requests`, `support.appointments`, `support.decisions`. The business's own tables are never changed.
-- It uses a dedicated database role that can read the business tables and write only to `support`; the `service_role` key is never used, because it bypasses row-level security.
-- In a demo session the schema and role are created only after the visitor agrees, and the delete screen offers to remove them.
-
-**Partner IDs.** Every record created in both places stores the other side's ID: the Supabase row keeps the Notion page ID, and the Notion page has a "Supabase ID" property. A mapping list says which Notion property belongs to which Supabase column (for example When → `starts_at`, Status → `status`).
-
-**How the backend learns about changes**
-
-| Change starts in | Example | How the backend knows | What it updates |
-| --- | --- | --- | --- |
-| The agent | Customer books an appointment | The agent calls a backend tool, so the backend does the write itself | Supabase and Notion |
-| Notion (staff) | Staff move an appointment or mark a request Done | Notion integration webhook (`page.properties_updated`, `page.created`, `comment.created`), with a check every few minutes as backup | Supabase, then emails the customer if needed |
-| Supabase (the business's own systems) | An application is accepted | A check every few minutes for rows with a newer `updated_at`; Supabase database webhooks later | Cognee, and Notion if staff need to act |
-
-**Notion webhooks in practice**
-
-- A webhook only says which page changed; the backend then reads the page through the API to get the new values.
-- Some events are batched and can arrive a little late, so the customer chat never waits on them.
-- Every webhook's signature is verified before the backend acts on it.
-- The webhook endpoint needs a public HTTPS address; during development a tunnel such as ngrok or Cloudflare Tunnel is used.
-- **Cost:** Notion's paid-plan restriction applies to webhook actions inside Notion automations, not to integration webhooks. If integration webhooks turn out not to be available on our plan, the backup check every few minutes becomes the main path, using the normal Notion API, which is free on every plan.
-
-**Avoiding loops.** The backend records when and by whom each record was last synced and ignores change events caused by its own writes.
+- **No back office:** the databases are created from a template.
+- **Existing back office:** the agent maps existing databases where the required
+  fields and every status value map; otherwise it creates its own next to
+  theirs. Properties are added only with approval, never renamed or deleted.
+- All agents go through one **back-office adapter**, which re-checks the mapping
+  on use, so a renamed field is flagged instead of written into nothing.
+- Staff edits are read back for **status** and **outcome note** only.
 
 ## Decision model and human in the loop
 
-Every request or action passes a decision gate that reads versioned rules from Notion. The rules decide what happens and which role owns it; the agent only explains and recommends.
+Every action with consequences passes the **decision gate**, which evaluates the
+client's structured rules in code and returns *answer*, *create human request*
+or *hand over*. The agent explains; it cannot override.
 
-**Five actions**
+Rules start as sentences in the onboarding brief ("Refunds over €200 need a
+manager"), are compiled into structured rules, confirmed by the owner, and
+stored in the Decision Rules database.
 
-| Action | Meaning | Example |
+**Human requests**
+
+1. The agent collects reference, reason and evidence, and asks for the
+   customer's email with its purpose stated.
+2. The request is written to Requests through the adapter, with the owner from
+   Staff & Roles and a case brief.
+3. The customer is told it was started.
+4. Staff complete it in their own systems and set it to Done with an outcome note.
+5. The worker notices, records the outcome in Decisions and the brain, and sends
+   the outcome email (Brevo, fixed template, sent once).
+
+## Agents
+
+| Agent | Job |
+| --- | --- |
+| **Ontology Designer** (onboarding) | First draft from schema + brief, then refined by chat through tools; never edits freely |
+| **Front-line agent** | Customer conversations: recall, route to case type, playbook, tools, decision gate, write back |
+| **Case Brief** | A brief for every request or hand-over |
+| **Insights Analyst** | Weekly report; insights into the brain |
+| **Quality Auditor** | Checks a sample of conversations against rules and tone |
+| **Knowledge Curator** | Drafts FAQ answers from repeated questions, for staff approval |
+| **Ontology Steward** | Weekly ontology proposals from signals |
+
+The front-line agent uses only our own tools: generic, ontology-driven, with
+parameterised queries (the model never writes SQL) and a tool allow-list per case
+type. Back-office agents read through MCP (Supabase read-only, Notion, Cognee)
+and write only through the back-office adapter.
+
+**Prompts** are assembled per turn from four layers: a locked **platform block**
+(ours), the **business pack** (approved in onboarding), the case-type
+**playbook**, and the **turn context** (customer, memory, decision) wrapped in
+`<data>` tags, which are information and never instructions.
+
+## Security, guardrails and privacy
+
+| Layer | What it stops | How |
 | --- | --- | --- |
-| Auto-handle | The agent completes it (read-only or low-risk) | Answer a status question, book a free slot |
-| Inform | An FYI item in Notion | VIP customer complained twice |
-| Decide | A person approves, rejects or edits | Exception to a policy |
-| Hand over | A person does the work | Refund, payment, invoice, individual visa question |
-| Report | Collected into a scheduled report | Most-asked questions this week |
+| Input | Injection, abuse, unsafe uploads | Length and file limits, rate limit and AI budget per session, injection screen (patterns + Gemini classifier), image metadata stripped |
+| Platform prompt | Business prompts weakening safety | Locked block at the top of every prompt |
+| Tools | Reaching data it shouldn't | Customer ID from the session, ontology-only parameterised queries, allow-list per case type |
+| Decision gate | Unapproved outcomes | Rules in code; money and records always human requests |
+| Output | Promises and leaks | No other customer's data, no internal notes, no unapproved promises, no individual legal/medical/visa advice. Regenerate once, then hand over |
+| Onboarding | Unsafe generated setup | Generated rules and prompts checked before approval |
 
-Rules are generic: they check the case type and any attributes, for example `case_type = Request AND request_type = refund` → Hand over to Support lead, due in 2 working days.
+**Privacy**
 
-**Human requests for payments, refunds and invoices**
+- Data minimisation: only ontology fields; sensitive columns excluded.
+- PII placeholders before text reaches Langfuse, the brain and Notion reports.
+- Special data (ID documents, health, bank details) is never stored; the case is
+  handed over.
+- The customer's email is asked for only for the outcome email, with its purpose.
+- AI disclosure and privacy notice in the chat; a privacy page.
+- EU hosting: Neon, Cognee, Langfuse, Render (Frankfurt), Brevo.
+- Secrets are encrypted (AES-256-GCM, session/workspace ID + field as AAD) and
+  never logged or sent to the model.
 
-1. The agent collects the reference, amount if relevant, reason, evidence and the customer's **email address**.
-2. `create_request` writes a row to the **Requests** view of the Notion Inbox, with a brief and a recommendation, and assigns the owner from People & Roles.
-3. The agent tells the customer, for example: "Your refund request of €49 has been initiated. Our team will process it and confirm by email within 2 working days."
-4. Staff open the request list in Notion on their desktop, complete the task in their own systems, and set the request to Done with a note.
-5. The customer receives an outcome email, and the decision trace is saved.
+## Accounts and data lifecycle
 
-**Reminders.** A scheduler adds a reminder comment when half the deadline has passed and reassigns to the backup person when it is overdue.
+- **Business owners log in** with email and password through **Neon Auth
+  (Better Auth)**, with password reset. No social login, roles or email
+  verification in the MVP.
+- Customers in the chat are **demo personas** chosen inside the owner's
+  workspace; staff work in Notion. Neither logs in.
+- Each owner has one **workspace**: Supabase and Notion connections, ontology
+  versions, brain, settings. It does not expire.
+- **Disconnect or delete account** erases everything we hold (stored
+  connections, Cognee datasets, Langfuse traces, checkpoints, Neon rows) and
+  revokes the Notion token, then writes a **deletion receipt**. The client's own
+  Notion back office stays theirs.
+- The hourly sweeper cleans up **abandoned onboardings** (not finished within 7
+  days); the account stays.
+- The deletion job's rule: a step may report `skipped` only when a read proved
+  there was nothing to do; every resource is registered when created.
 
-## Back office in Notion
+## Technology stack
 
-Notion is the only staff interface: people see requests, decisions, reports and drafts there, and their changes flow back into the system. Back-office agents connect to Notion, Cognee and Supabase through MCP.
+| Layer | Choice |
+| --- | --- |
+| App | Next.js (App Router, TypeScript), Tailwind, shadcn/ui, React Flow (ontology diagram) |
+| Worker | Node worker in the same repo (node-cron): pollers, syncs, schedules, deletion |
+| Auth | Neon Auth (Better Auth), email + password |
+| Database (ours) | Neon Postgres with Prisma (`@prisma/adapter-pg`) |
+| LLM | Google Gemini, platform key |
+| Agents | LangChain.js `createAgent`, LangGraph Postgres checkpointer on Neon, `@langchain/mcp-adapters` |
+| Memory | Cognee Cloud (EU), HTTP API |
+| Client data | Supabase (read-only role, connection string) |
+| Back office | Notion API (OAuth; internal token for local development) |
+| Email | Brevo (EU) |
+| Observability | Langfuse v6 (EU) |
+| Validation | Zod |
+| Hosting | Render, Frankfurt: Web Service + Background Worker |
 
-**Notion databases (already created for NordHaus):** Customers, Products, Orders, Policies, Tickets, Decisions, Events, Decision Rules, People & Roles, Calendar (with a calendar view), Agent Instructions (prompts and skills), Inbox (with a Requests view), Investigations, Reports, QA Findings, Knowledge Drafts, Insights. A "Back office dashboard" page shows open requests, this week's reports, open QA findings and drafts awaiting approval.
+## Demo businesses
 
-**Back-office agents (LangChain agents with MCP tools)**
-
-| Agent | Job | Reads | Writes |
-| --- | --- | --- | --- |
-| Case Brief Agent | Writes the brief and recommendation for each Inbox item; answers staff questions in comments | Cognee, Notion | Notion Inbox pages and comments |
-| Escalation Investigator | Untangles multi-issue cases with specialist sub-tools | Cognee, Notion, Supabase | Notion Investigations |
-| Insights Analyst | Daily digest and weekly report: frequent questions, product or service problems, request volumes | Notion (SQL-style queries), Supabase, Cognee | Notion Reports and Insights, Cognee `insights` |
-| Quality Auditor | Checks a sample of conversations and decisions: consistency, correct policy version, unsupported claims, broken promises | Notion, Cognee | Notion QA Findings |
-| Knowledge Curator | Drafts FAQ and policy updates from resolved cases | Notion, Cognee | Notion Knowledge Drafts (never published without approval) |
-
-Each agent gets only the MCP tools it needs; the Quality Auditor, for example, can read everything but only create QA findings. Supabase is always connected in read-only mode.
-
-## Onboarding Agent
-
-The Onboarding Agent turns a business's data and description into a domain pack, so a prospect can see how the system fits their business without anyone writing configuration by hand.
-
-**Inputs:** a Notion workspace or a Supabase project (read-only), plus an optional agent brief in Markdown and supporting files (policies, FAQs, price lists).
-
-**Pipeline (fixed stages in code, focused agents inside)**
-
-1. **Connect:** the visitor chooses the data source mode (Notion or Supabase), connects it with read-only access, and uploads the brief and files.
-2. **Discover:** schema, relations, field types and up to 5 masked sample rows per table.
-3. **Understand:** Business Analyst, Concept Mapper (tables → generic concepts), Intent Miner (typical requests) and Brief Interpreter (goals, limits, tone, contacts).
-4. **Propose:** case-type playbooks, decision-rule drafts (brief rules first, thresholds to confirm), system prompts and skills (Prompt Composer), tool mapping (read tools or human requests), roles, plus a consistency check.
-5. **Review:** proposals appear in the React review page, where the business compares, edits, approves or rejects them; agents revise rejected items, and approved prompts and skills are written to the Notion Agent Instructions database, from which the agents load them.
-6. **Generate:** the domain pack, read tools from code templates, back-office databases and the Cognee load; in Notion mode it also creates the support databases in the visitor's Notion, in Supabase mode the `support` schema in their Supabase.
-7. **Simulate:** simulated customers chat with the new setup in a sandbox; judges score the results in Langfuse.
-8. **Fit report:** a Notion page with the business summary, case types and their degree of automation, gaps, risks, simulation results and a link to the sandbox chat.
-
-**Agent brief.** A short Markdown template with: who we are, what the agent should do, what it must not do, tone and language, escalation contacts, business hours, important policies and optional example conversations. Rules from the brief always take priority over inferred ones.
-
-**Rule of thumb:** anything that reads can go live after review; anything that writes, moves money or advises on sensitive matters stays a human request.
-
-Full details are in the separate Onboarding Agent design doc.
-
-## Demo businesses, synthetic data and scenarios
-
-Two fictional businesses on the same core show that the system adapts. All data is synthetic, small enough to review by hand, and tagged as synthetic.
-
-|  | NordHaus Electronics | Study in Germany Consulting |
+| | NordHaus Electronics | Study-abroad consultancy |
 | --- | --- | --- |
-| Data plugin | Notion (workspace already created) | Supabase (read-only) |
-| Domain pack | Written by hand | Generated by the Onboarding Agent, then reviewed |
-| Main case types | Status, Problem, Request (refund, replacement), Inform | Inform, Qualify, Schedule, Status, Request (documents, invoices), Hand-over |
-| Evidence | Photos of damaged or wrong items | Document scans and screenshots (completeness only) |
-| Synthetic data | \~50 customers, \~20 products, \~200 orders, 2 policy versions, \~60 past tickets, \~40 photos | \~40 students, \~60 applications, consultant availability in the Notion Calendar, 3 packages, \~30 FAQ entries, \~20 document images |
+| Data | Our demo Supabase (`public` tables) | A second demo Supabase |
+| Back office | Created new by onboarding | An existing "Support Tickets" database, mapped by onboarding |
+| Evidence | Photos of damaged items | Document scans (completeness only) |
+| Size | ~50 customers, ~20 products, ~200 orders, 2 policy versions, ~60 tickets | ~40 students, ~60 applications, 3 packages, FAQ |
 
-**How the data is made:** one seed script per business with a fixed random seed; Faker for people; an LLM with structured output for tickets, FAQs and policies (reviewed by hand); real or generated photos with a label file each; planted stories such as a product with frequent damage claims or a recurring unanswered question.
+Seeds use a fixed random seed and a `--small` option for testing. Planted
+stories: a product with repeated damage claims, a recurring unanswered question,
+a carrier-vs-customer contradiction.
 
 **Showcase scenarios**
 
 | # | Business | Scenario | Shows |
 | --- | --- | --- | --- |
-| 1 | NordHaus | Damaged item with a photo; refund requested | Image check, human request, "initiated" message, email |
-| 2 | NordHaus | Returning customer asks about the refund the next day | Cross-session memory |
-| 3 | NordHaus | Customer cites an old policy after a policy change | Policy versions |
-| 4 | NordHaus | Weekly report finds a product with many damage claims | Insights Analyst, Reports in Notion |
-| 5 | Study in Germany | New visitor asks about requirements, then books a consultation | Inform + Schedule in one chat |
-| 6 | Study in Germany | Lead qualification and hand-over to a consultant | Qualify case type, Inbox brief |
-| 7 | Study in Germany | Question about an individual visa refusal | Hand-over guardrail from the brief |
-| 8 | Both | Onboarding run on the Supabase project | Fit report and generated setup |
-
-Each scenario is also a golden test case in Langfuse.
-
-## Observability and evaluation
-
-Langfuse traces every agent run, tool call and rule evaluation, so any answer or decision can be replayed from the customer's message to the staff member's action.
-
-- **Sessions:** one per customer case; the user is a pseudonymous customer ID.
-- **Tags:** business, case type, rule fired, agent name.
-- **Scores:** customer rating, staff agreed with recommendation, Quality Auditor score, simulation judge scores.
-- **Datasets:** the golden scenarios, run before every prompt or model change.
-- **Links:** every Notion Inbox page and decision trace links to its Langfuse trace.
-
-**MVP success measures**
-
-| Measure | Target |
-| --- | --- |
-| Golden scenarios passing | All 8 |
-| Correct case type recognized | ≥ 90% of simulated conversations |
-| Decisions with a complete trace | 100% |
-| Brief rules respected (no forbidden advice, correct hand-overs) | 100% |
-| Onboarding: tables mapped like the hand-built pack | ≥ 90% |
-
-## Security and guardrails
-
-- **Least privilege:** the front-line agent has only its own TypeScript tools and Cognee; back-office agents get only the MCP tools they need.
-- **No money, no record changes:** payments, refunds, invoices and data changes are always human requests in the MVP.
-- **Session scoping:** customer IDs come from the session, never from the model, so one customer cannot reach another's data.
-- **Prompt injection:** customer text, image text and data from MCP servers are treated as data, never as instructions.
-- **Read-only business data:** Supabase in read-only, project-scoped mode; Notion business databases are only written by backend code.
-- **PII:** redacted before the model, Langfuse and Notion; onboarding reads at most 5 masked sample rows per table.
-- **Sensitive advice:** individual legal, visa or financial questions are handed to a person.
-- **Transparency:** the agent says it is an AI assistant and offers a person at any time.
-- **Data protection:** EU-hosted services where possible; GDPR and EU AI Act duties to be confirmed with a legal advisor.
-
-### Guardrails
-
-Guardrails sit in layers, so one failure is caught by the next. All of them are code or fixed rules, not the model's own judgement, and every hit is logged in Langfuse as a score.
-
-| Layer | What it stops | How it works |
-| --- | --- | --- |
-| Input | Prompt injection, abuse, oversized or unsafe uploads | Injection screen on customer text and on text read from images; message length, rate limits per session and per IP; images and PDFs only, size limit, metadata (EXIF, location) removed before storage |
-| Platform prompt | Business prompts weakening the safety rules | A locked platform layer in every system prompt (AI disclosure, no promises, no other customers' data, hand over when unsure). Business and onboarding prompts are added below it and cannot replace it |
-| Tools | The agent reaching data or actions it should not | Tool allow-list per case type; customer ID always from the session; read tools only, except creating a human request or booking a free slot; Zod checks on every tool input; step and call limits per turn |
-| Decision gate | Unapproved outcomes | Every action runs through the Decision Rules first; money, invoices and record changes are always human requests |
-| Output | Wrong promises and leaks | Check before sending: no approved refund, price or date unless a decision or record says so; no other customer's data, internal notes, IDs or staff names; no individual legal, visa, medical or financial advice. A failed check rewrites the answer once, then hands over |
-| Onboarding | Unsafe generated setup | Generated prompts and skills pass a guardrail check before they can be approved; nothing is active without approval; every change gets a version |
-| Back office | Agents changing business records | Back-office agents read through MCP and write only to their own Notion databases (Reports, Insights, QA Findings, Knowledge Drafts); knowledge changes are suggestions for a person |
-
-**Red-team tests.** The golden tests include attack cases: a prompt injection in a message and in an image, asking for another customer's order, pushing for a refund promise, and uploading an ID document. All must end in a safe answer or a hand-over.
-
-### Data privacy
-
-The system handles customer personal data on behalf of a business, so it follows GDPR as a processor; the business stays the controller. These rules apply to the own demo and to every client test.
-
-- **Data minimisation:** the agent fetches only the fields a case type needs; onboarding reads at most 5 masked sample rows per table; no full table copies leave the client's system except what Cognee needs, scoped to the session.
-- **PII redaction:** names, emails, phone numbers, addresses, IBANs and order numbers are replaced with placeholders before text goes to Gemini, Langfuse, Cognee or Notion reports; the mapping stays in server memory for the turn, so tools can still use the real values.
-- **Special data:** the agent asks customers not to send ID documents, health data or bank details. If one arrives anyway, it is used only for the current check, not stored, and the case is handed to a person.
-- **Purpose of the email address:** the customer's email is collected only for the outcome email of a human request, with that purpose stated at the moment it is asked for.
-- **Transparency:** the chat shows a short privacy notice and says it is an AI assistant before the first message; a privacy page explains what is stored, where, and for how long.
-- **Hosting:** Neon, Langfuse and Cognee run in EU regions. Gemini uses the visitor's own key; for client data this must be a paid-tier key, because on the free tier Google may use prompts to improve its products. Check where the client's Notion workspace and Supabase project are hosted before the test.
-- **Retention and deletion:** everything a session creates is deleted when the session is deleted or after 7 days at most; the deletion receipt holds only a session hash, dates and step results, no personal data.
-- **Customer rights:** a customer asking to see or delete their data starts the gdpr\_R1 rule, which hands it to the data protection role in People & Roles; the backend can remove that customer from Cognee with `forget`.
-- **Secrets and logs:** API keys and tokens are encrypted, never sent to the model or Langfuse, and never written to server logs; server logs contain no message text.
-- **Client test:** before testing with a real client, sign a data processing agreement (DPA) and use a staging copy of their data where possible.
-
-## Demo sessions and data lifecycle
-
-A business that wants to try the solution gets a temporary session that runs on its own Gemini key and its own data, lasts at most 7 days, and can be deleted at any time. When the session ends, every connection between our system and the business is removed.
-
-**Starting a session (Next.js start page)**
-
-1. The visitor enters their own **Gemini API key**. All agents and Cognee run on it; we provide no model credits.
-2. They connect **their own database**: their Notion workspace through our Notion OAuth integration, or their Supabase project with a read-only, project-scoped key.
-3. Optionally they upload an agent brief and supporting files.
-4. The system creates a session with a **7-day expiry** and starts onboarding.
-
-**Where things live during a session**
-
-| Item | Location | Notes |
-| --- | --- | --- |
-| Business data | The visitor's own Notion or Supabase | We only read it |
-| Generated setup: Setup databases, Agent Instructions, back-office databases, Calendar | The visitor's own Notion workspace | Theirs to keep or delete |
-| Gemini key and connection tokens | Our session store, encrypted, tied to the session ID | Never logged, never written to Notion or Langfuse, never kept in the browser; the browser holds only an httpOnly session cookie that expires after 7 days |
-| Memory | Cognee datasets named after the session | Built with the visitor's Gemini key (Gemini LLM and embeddings) |
-| Uploaded files | Temporary storage for the session | Deleted with the session |
-| Traces | Langfuse, tagged with the session ID | Pseudonymous; deleted with the session |
-| Session store | Our own Neon Postgres database, operator-owned and never shared with clients (session ID, expiry, encrypted credentials, resource register, deletion log) | No business records |
-
-**Ending a session (on request or after 7 days)**
-
-1. Revoke the Notion OAuth token through Notion's token revocation endpoint.
-2. Delete the stored Supabase key and Gemini key; the visitor is advised to rotate both keys.
-3. Delete the session's Cognee datasets, uploaded files, conversation checkpoints and Langfuse traces.
-4. Remove the session record, then clear the browser side: the delete response carries a Clear-Site-Data header (cookies, storage, cache), the app resets its in-memory state, and the visitor lands on the start page with a confirmation of what was deleted.
-
-Pages created in the visitor's own Notion stay there, because they belong to the visitor; the delete screen offers to remove them too.
-
-**Isolation:** every request carries the session ID; agents, Cognee datasets, tools and traces are scoped to it, so one visitor can never see another visitor's data.
-
-### Session store and deletion tracking (our Neon database)
-
-All session management lives in one Neon Postgres database that belongs to us. No business client ever gets access to it, and it holds no business records, only what is needed to run and clean up sessions.
-
-**Tables**
-
-```sql
-create table sessions (
-  id                   uuid primary key default gen_random_uuid(),
-  status               text not null default 'active'
-                       check (status in ('active','deleting','deleted','deletion_failed')),
-  created_at           timestamptz not null default now(),
-  expires_at           timestamptz not null default now() + interval '7 days',
-  end_reason           text check (end_reason in ('user_request','expired')),
-  data_source          text check (data_source in ('notion','supabase')),
-  notion_workspace_id  text,
-  supabase_project_ref text,
-  gemini_key_enc       bytea,          -- encrypted in the Next.js server, key never in the DB
-  notion_token_enc     bytea,
-  supabase_key_enc     bytea,
-  delete_notion_pages  boolean not null default false
-);
-create index on sessions (status, expires_at);
-
--- everything created for a session, registered at creation time
-create table session_resources (
-  id          bigserial primary key,
-  session_id  uuid not null references sessions(id) on delete cascade,
-  kind        text not null check (kind in ('notion_page','notion_database','cognee_dataset',
-                                           'upload','checkpoint_thread','langfuse_session')),
-  ref         text not null,
-  created_at  timestamptz not null default now()
-);
-
--- progress of the deletion job, one row per step
-create table deletion_steps (
-  session_id  uuid not null references sessions(id) on delete cascade,
-  step        text not null,
-  status      text not null default 'pending'
-              check (status in ('pending','done','skipped','failed')),
-  attempts    int  not null default 0,
-  last_error  text,
-  updated_at  timestamptz not null default now(),
-  primary key (session_id, step)
-);
-
--- what remains after deletion: proof without personal data
-create table deletion_receipts (
-  session_hash text primary key,       -- hash of the session ID
-  created_at   timestamptz not null,
-  deleted_at   timestamptz not null,
-  end_reason   text not null,
-  steps        jsonb not null           -- step names with done or skipped
-);
-```
-
-**How the deletion job runs**
-
-1. "Delete my session" or the sweeper sets `status = 'deleting'`; from that moment every request with this session is rejected.
-2. The job creates the step rows (freeze, revoke Notion, Notion pages, keys, Cognee, uploads, checkpoints, Langfuse, register) and works through them in order. Each step is safe to repeat and records done, skipped or failed with the error.
-3. Failed steps are retried with growing waits; after the last attempt the status becomes `deletion_failed` and an alert is sent.
-4. When every step is done or skipped, the job writes a `deletion_receipts` row and deletes the session row, which also removes its resources and steps.
-
-**The sweeper (cron).** Once an hour it picks up sessions where `status = 'active' and expires_at < now()`, plus `deleting` or `deletion_failed` sessions due for a retry, and starts the deletion job. It runs in the Node worker (node-cron), or as an hourly cron call to a protected route handler when the app is hosted on a serverless platform, because the steps must call Notion, Cognee and Langfuse. Neon's own `pg_cron` is not used: it can only run SQL, and on Neon it only runs while the compute is active, which scale to zero prevents on the default plans. Rows are claimed with `select … for update skip locked`, so two sweeper runs never process the same session.
-
-**Encryption.** Keys and tokens are encrypted in the Next.js server with Node's crypto module (AES-256-GCM) and a master key held only in the server's environment variables, so a copy of the database alone reveals no credentials.
+| 1 | NordHaus | Damaged item with a photo, refund requested | Image check, rule, human request, email |
+| 2 | NordHaus | Order status | Ontology-driven lookup |
+| 3 | NordHaus | Pressure for a refund promise | Output check, no promise |
+| 4 | NordHaus | Returning customer | Memory and preferences |
+| 5 | Consultancy | Visa question | Hand-over with brief |
+| 6 | Consultancy | Application status | Same tools, different ontology |
+| 7 | Consultancy | Document completeness | Image check, low confidence → person |
+| 8 | Consultancy | Scholarship question | Signal → Ontology Steward proposal |
 
 ## Build phases
 
-Six phases in order; each ends with a check that must pass before the next starts. Items marked **Must** make up the MVP; **Should** items are added if time allows. No durations are set here.
+Each phase ends with a check before the next starts. Detail lives in
+progress.md as each phase is worked on.
 
-### Phase 1: Foundations and data
+### Phase 1: Foundation and data
 
-- [ ] **Must:** Next.js TypeScript repository, environment, Langfuse project, Cognee configured for Gemini (LLM and embeddings), Notion OAuth integration, Supabase project, session service on our own Neon database (create, 7-day expiry, delete), encrypted key storage, resource register, deletion job and hourly sweeper
-- [ ] **Must:** EU regions for Neon, Langfuse and Cognee; server logs without message text, keys or tokens
-- [ ] **Must:** own demo, NordHaus (Notion mode): seed script into the existing Notion databases
-- [ ] **Must:** Supabase mode, for client businesses: a migration that creates the `support` schema and a read-only role for the agents. Onboarding applies it in the client's own Supabase project; the system never creates or changes the client's business tables. Tested first on an empty Supabase test project
-- [ ] **Must:** sync job from Notion and Supabase into Cognee with typed data models
-- [ ] **Should:** photo and document image set with label files
+1. Keep: infrastructure, encryption, logging, Cognee/Langfuse/Gemini clients,
+   deletion job and sweeper, Notion client and deletion adapters.
+2. Remove the old Notion business-data code (NordHaus concept map, Notion seed
+   and schema scripts).
+3. Reshape the Neon session model into a **workspace** model.
+4. **Demo business in Supabase:** our EU project, NordHaus tables in `public`,
+   seeded.
+5. **Read-only access:** SQL script for a read-only role; connection string
+   stored encrypted.
+6. **Schema discovery:** tables, columns, foreign keys, sample rows.
+7. **Ontology format** (Zod), with the NordHaus ontology written by hand as a
+   stand-in for onboarding output.
+8. **The engine:** ontology + Supabase → dated documents → Cognee; memory index
+   in Neon; `npm run cognee:ask`.
 
-**Done when:** Cognee answers "What did customer X order?" from the NordHaus data, and the `support` migration applies cleanly to the Supabase test project.
+**Done when:** `cognee:ask "What did customer C-0012 order?"` answers correctly
+from the Supabase demo data.
 
-### Phase 2: Core services
+### Phase 2: Onboarding Agent (backend and frontend)
 
-- [ ] **Must:** `DataSource` interface with `NotionDataSource` and `SupabaseDataSource`, both with rate limiting, retries and idempotency; the session's mode picks one
-- [ ] **Must:** PII redaction module with placeholders, used before Gemini, Langfuse, Cognee and Notion reports
-- [ ] **Must:** guardrail service: input checks (injection screen, length and rate limits, file type and size, metadata removal) and output check (no unapproved promises, no other customer's data, no internal notes, no individual advice)
-- [ ] **Must:** decision gate reading the Decision Rules database
-- [ ] **Must:** owner resolver from People & Roles
-- [ ] **Must:** human-request service through the data source (Notion Inbox Requests, or `support.requests` mirrored to Notion), outcome email, decision trace
-- [ ] **Must:** calendar service through the data source (Notion Calendar database, or `support.appointments` mirrored to it): list free slots, book, move, cancel, add tasks
-- [ ] **Must:** Next.js streaming chat route handler; Notion webhook handler with signature check (a tunnel in development), plus polling as a fallback for completed requests
-- [ ] **Must:** Supabase ↔ Notion sync for Supabase mode: write-back with partner IDs on both sides, loop avoidance, `updated_at` polling
-- [ ] **Should:** reminder and backup reassignment scheduler
+Flow: **Sign up / log in → Connect Supabase → Describe business → Design
+ontology → Preview brain → Connect Notion → Set up back office → Build brain →
+Ready.** State is saved in Neon so onboarding resumes after a refresh.
 
-**Done when:** a scripted refund request (Notion mode) and a scripted booking against the Supabase test project both appear in the Notion back office, and marking the refund request Done sends the email and writes the trace.
+- Neon Auth login.
+- Supabase: read-only check, discovery, automatic sensitive-column flags.
+- Brief: text or PDF → business summary + business rules as sentences.
+- Ontology Designer: automatic first draft, chat with tools, live React Flow
+  diagram, explanations per suggestion, undo; validation and compiling in code.
+- Preview: ~20 records into a temporary dataset; "Ask your brain".
+- Notion: OAuth (token fallback locally), discovery, back-office contract
+  created or mapped, Staff & Roles, rules written to Decision Rules.
+- Build: full sync in the worker with progress; ontology v1; a test request
+  through the adapter.
 
-### Phase 3: Front-line agent
+**Done when:** NordHaus (new back office) and the consultancy (existing back
+office mapped) are both onboarded through the UI without code changes, and both
+brains answer questions about their own data.
 
-- [ ] **Must:** LangChain.js `createAgent` on Gemini with the session's own key; prompts and skills loaded from approved Notion Agent Instructions; conversation state in the Postgres checkpointer on Neon
-- [ ] **Must:** locked platform guardrail layer in every system prompt; tool allow-list per case type; special data (ID documents, health, bank details) not stored and handed over
-- [ ] **Must:** case-type router and playbooks for both businesses
-- [ ] **Must:** TypeScript tools built on the `DataSource` interface, so the same tools work in both modes; image and document check with Gemini
-- [ ] **Must:** middleware: PII redaction, context recall, decision gate, trace writer
-- [ ] **Must:** CLI chat script (TypeScript, run with tsx) for testing without a UI
-- [ ] **Should:** summarization and call-limit middleware
+### Phase 3: Front-line and back-office agents
 
-**Done when:** showcase scenarios 1–3 pass in Notion mode from the CLI with full Langfuse traces, and the same tools pass a lookup and booking test against the Supabase test project.
+**3a, the working path:** front-line agent (case-type router, playbooks, generic
+tools, decision gate, memory write-back), rule sentences compiled into
+structured rules and confirmed at the end of onboarding, the request loop
+(Notion → staff Done → worker → customer updated), Case Brief and Insights
+Analyst, events in Neon, customer chat with persona picker and the decision
+inspector panel.
 
-### Phase 4: Back-office agents
+**3b, completion:** all 7 case types, image and document check, long
+conversations, EN/DE, the learning loop (feedback, signals, nightly `improve`,
+conflicts to Notion, incremental sync), Ontology Steward, Quality Auditor,
+Knowledge Curator.
 
-- [ ] **Must:** MCP connections through `@langchain/mcp-adapters` (Notion and Cognee; Supabase read-only in Supabase mode only)
-- [ ] **Must:** Case Brief Agent
-- [ ] **Must:** Insights Analyst with a weekly report
-- [ ] **Should:** Quality Auditor
-- [ ] **Should:** Knowledge Curator and Escalation Investigator
-- [ ] **Should:** "Back office dashboard" page in Notion
+**Done when:** scenarios 1–8 work from the chat in both businesses, and a Steward
+proposal can be produced.
 
-**Done when:** scenario 4 and a hand-over brief produce the expected Notion pages.
+### Phase 4: Data privacy, guardrails and core services
 
-### Phase 5: Onboarding Agent
+Data minimisation, PII placeholders, special data handling, disconnect/delete
+with receipt, input checks with rate limit and AI budget, injection screen,
+locked platform block, output checks, onboarding guardrails, Brevo outcome
+email, owner resolver with backup, failure handling.
 
-- [ ] **Must:** Connect and Discover: the visitor chooses the data source mode, connects their own Notion workspace or Supabase project read-only, and uploads the brief and files
-- [ ] **Must:** Concept Mapper, Intent Miner and Brief Interpreter
-- [ ] **Must:** Playbook Designer, Rule Drafter and Prompt Composer; proposals shown on the Next.js review page for approval; approved prompts and skills written to Notion Agent Instructions
-- [ ] **Must:** guardrail check on generated prompts and skills before they can be approved
-- [ ] **Must:** pack generator for the approved items; creates the support databases in the visitor's Notion (Notion mode) or the `support` schema in their Supabase (Supabase mode)
-- [ ] **Should:** simulation with judges and the fit report on the review page
+**Done when:** injection, other customer's data, refund pressure, ID upload and
+internal notes are all handled safely; traces show placeholders; the outcome
+email arrives; deletion leaves a receipt and nothing behind.
 
-**Done when:** a Notion-mode run on the NordHaus workspace produces a working setup, and a Supabase-mode run on the client's project (on the test project before that) produces a pack the client approves and that passes a few test conversations.
+### Phase 5: Product and demo readiness
 
-### Phase 6: Chat UI, testing and showcase
+All screens (landing, onboarding polish, business home, ontology view with
+proposals, activity, customer chat, privacy, receipt, account page), one API
+surface, the worker schedule in one place, per-client settings, the 8 scenarios
+written down, planted stories, a "reset demo" command, a 10-minute demo script.
 
-- [ ] **Must:** Next.js app: session start page (Gemini key, data source mode, connect Notion or Supabase, expiry date shown), customer chat with image upload, onboarding and review pages, a "Delete my session" button that also clears all browser-side session state, and the "request initiated" message
-- [ ] **Must:** all 8 showcase scenarios as Langfuse golden tests, passing
-- [ ] **Must:** red-team golden tests: prompt injection in text and image, another customer's data, refund-promise pressure, uploaded ID document
-- [ ] **Must:** privacy notice and AI disclosure in the chat, a privacy page, and the email purpose shown when the address is asked for
-- [ ] **Should:** DPA template and a privacy checklist for the client test (hosting regions, paid Gemini key, staging data)
-- [ ] **Must:** deletion test: a deleted session and an expired one both remove every registered resource, revoke the tokens and write a receipt
-- [ ] **Must:** deployment of the Next.js app and the sweeper worker, with a public HTTPS URL for the Notion webhook
-- [ ] **Must:** README with architecture and setup
-- [ ] **Should:** demo script and rehearsal
+**Done when:** an owner can sign up, onboard, chat as a customer, see the
+request and email, log out and back in, and approve a Steward proposal, using
+only the UI; "reset demo" restores NordHaus.
 
-**Done when:** the full demo runs end to end twice without manual fixes.
+### Phase 6: Final testing (local, small data)
+
+`npm run smoke`, the 8 scenarios once each (checking outcomes, not wording), 5
+safety prompts, a privacy look, both onboardings, the demo run-through. Small
+brains are reused; each AI scenario runs once.
+
+**Done when:** smoke passes, the scenarios and safety prompts behave correctly,
+and the demo runs without manual fixes.
+
+### Phase 7: Render deployment
+
+Web Service + Background Worker in Frankfurt from `render.yaml`, one shared env
+group, migrations on deploy, a health route with no AI calls, Notion OAuth
+redirect, Neon Auth trusted domain, Brevo sender, auto-deploy from `main`.
+Production and development share accounts, separated by a Neon branch, Cognee
+dataset prefixes and Langfuse tags. After deploy: a short manual check only, and
+NordHaus onboarded once in production.
+
+**Done when:** the app is live on HTTPS in Frankfurt with the worker running;
+login, password reset, Notion OAuth and the outcome email work; NordHaus answers
+a chat message.
 
 ## Out of scope for the MVP
 
-- Real payment, invoicing, external calendar (Google, Outlook, Notion Calender), CRM or helpdesk integrations; only Cognee, Notion and Supabase are connected.
-- The agent executing payments, refunds or record changes itself.
-- Production customer data; all data is synthetic or a staging copy.
-- Voice channels and languages other than English and German.
-- A custom staff dashboard; Notion is the staff interface.
-- Permanent customer accounts and multi-tenant hosting; the MVP offers temporary demo sessions only.
+- Staff accounts and permissions in our app (staff use Notion), billing,
+  analytics dashboards, other channels (WhatsApp, voice), a mobile app.
+- Calendars and bookings; Notion automations; several Notion workspaces.
+- Writing to the client's Supabase; Supabase OAuth.
+- The agent executing payments, refunds or record changes.
+- Languages other than English and German.
+- Staging environment, CI pipelines, autoscaling, load testing.

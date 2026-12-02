@@ -54,6 +54,6 @@ export function decryptSecret(stored: Buffer, aad: string): string {
 }
 
 /** Context string for a credential field, used as the AAD. */
-export function secretAad(sessionId: string, field: string): string {
-  return `session:${sessionId}:${field}`;
+export function secretAad(workspaceId: string, field: string): string {
+  return `workspace:${workspaceId}:${field}`;
 }

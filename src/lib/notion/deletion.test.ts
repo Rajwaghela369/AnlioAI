@@ -1,126 +1,52 @@
 import 'dotenv/config';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { clientForToken, notionCall } from './client';
 import { deleteNotionPage } from './deletion';
-import { disconnectDb, getDb } from '@/lib/db/client';
-import { createSession, registerResource } from '@/lib/session/service';
-import type { Session } from '@/generated/prisma/client';
 
-/**
- * Against a real Notion workspace.
- *
- * The deletion job's promise is that a registered page is actually gone, so
- * this exercises the real page archive and the read-back that confirms it. The
- * pages are created here, as children of NOTION_TEST_PARENT_PAGE_ID, and
- * removed in the same test.
- */
-
+// Live: creates throwaway pages under NOTION_TEST_PARENT_PAGE_ID and archives them.
 const token = process.env.NOTION_TOKEN;
 const parentPageId = process.env.NOTION_TEST_PARENT_PAGE_ID;
 const describeLive = token && parentPageId ? describe : describe.skip;
 
 const pages: string[] = [];
-const sessions: string[] = [];
 
-async function testSession(): Promise<Session> {
-  const s = await createSession({
-    dataSource: 'notion',
-    geminiKey: 'AIzaTestKeyNotReal000000000000000000',
-    // No Notion token: in Notion mode the pages belong to our own workspace
-    // and were created with the platform token.
-  });
-  sessions.push(s.id);
-  return s;
-}
-
-/** A throwaway child page to archive. */
 async function createTestPage(label: string): Promise<string> {
-  const notion = clientForToken(token!);
-
   const page = await notionCall('test.pages.create', () =>
-    notion.pages.create({
+    clientForToken(token!).pages.create({
       parent: { type: 'page_id', page_id: parentPageId! },
-      properties: {
-        title: { title: [{ type: 'text', text: { content: label } }] },
-      },
+      properties: { title: { title: [{ type: 'text', text: { content: label } }] } },
     }),
   );
-
   pages.push(page.id);
   return page.id;
 }
 
 async function isArchived(pageId: string): Promise<boolean> {
-  const notion = clientForToken(token!);
-  const page = await notionCall('test.pages.retrieve', () =>
-    notion.pages.retrieve({ page_id: pageId }),
-  );
+  const page = await clientForToken(token!).pages.retrieve({ page_id: pageId });
   const p = page as { archived?: boolean; in_trash?: boolean };
   return Boolean(p.archived ?? p.in_trash);
 }
 
 afterEach(async () => {
-  // Archive anything a failing test left behind, so the workspace stays clean.
   for (const pageId of pages.splice(0)) {
-    try {
-      const notion = clientForToken(token!);
-      await notionCall('test.cleanup', () =>
-        notion.pages.update({ page_id: pageId, archived: true }),
-      );
-    } catch {
-      /* already gone */
-    }
+    await clientForToken(token!).pages.update({ page_id: pageId, archived: true }).catch(() => {});
   }
-
-  if (sessions.length) {
-    await getDb().session.deleteMany({ where: { id: { in: sessions.splice(0) } } });
-  }
-});
-
-afterAll(async () => {
-  await disconnectDb();
 });
 
 describeLive('Notion page deletion', () => {
-  it('archives a page and confirms it by reading it back', async () => {
-    const session = await testSession();
+  it('archives a page and confirms it, and is safe to repeat', async () => {
     const pageId = await createTestPage(`TEST-DELETE-${Date.now()}`);
-    await registerResource(session.id, 'notion_page', pageId);
-
     expect(await isArchived(pageId)).toBe(false);
 
-    await deleteNotionPage(session, pageId);
+    await deleteNotionPage(token!, pageId);
+    await deleteNotionPage(token!, pageId);
 
     expect(await isArchived(pageId)).toBe(true);
   });
 
-  it('is safe to repeat, as a retry will', async () => {
-    const session = await testSession();
-    const pageId = await createTestPage(`TEST-DELETE-TWICE-${Date.now()}`);
-
-    await deleteNotionPage(session, pageId);
-    await deleteNotionPage(session, pageId);
-
-    expect(await isArchived(pageId)).toBe(true);
-  });
-
-  it('treats a page that no longer exists as already gone', async () => {
-    const session = await testSession();
-    // A well-formed ID that refers to nothing.
+  it('treats a missing page as already gone', async () => {
     await expect(
-      deleteNotionPage(session, '00000000-0000-4000-8000-000000000000'),
+      deleteNotionPage(token!, '00000000-0000-4000-8000-000000000000'),
     ).resolves.toBeUndefined();
-  });
-
-  it('fails rather than passing when no token is available', async () => {
-    const session = await testSession();
-    const saved = process.env.NOTION_TOKEN;
-    delete process.env.NOTION_TOKEN;
-
-    try {
-      await expect(deleteNotionPage(session, 'any-page')).rejects.toThrow(/no Notion token/i);
-    } finally {
-      process.env.NOTION_TOKEN = saved;
-    }
   });
 });

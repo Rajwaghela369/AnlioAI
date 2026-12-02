@@ -15,7 +15,7 @@ beforeAll(() => {
 });
 
 describe('session credential encryption', () => {
-  const aad = secretAad('8f1c2b3a-0000-4000-8000-000000000000', 'gemini_key');
+  const aad = secretAad('8f1c2b3a-0000-4000-8000-000000000000', 'supabase_db_url');
 
   it('round-trips a credential', () => {
     const secret = 'AIzaSyExample0000000000000000000000000';
@@ -31,10 +31,10 @@ describe('session credential encryption', () => {
   it('refuses a ciphertext bound to another session or field', () => {
     const stored = encryptSecret('secret', aad);
     const otherField = secretAad('8f1c2b3a-0000-4000-8000-000000000000', 'notion_token');
-    const otherSession = secretAad('00000000-0000-4000-8000-000000000000', 'gemini_key');
+    const otherWorkspace = secretAad('00000000-0000-4000-8000-000000000000', 'supabase_db_url');
 
     expect(() => decryptSecret(stored, otherField)).toThrow();
-    expect(() => decryptSecret(stored, otherSession)).toThrow();
+    expect(() => decryptSecret(stored, otherWorkspace)).toThrow();
   });
 
   it('refuses tampered ciphertext', () => {

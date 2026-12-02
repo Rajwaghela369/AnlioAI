@@ -19,7 +19,7 @@ import { assertEuRegions, getEnv } from '../src/lib/config/env';
 import { disconnectDb } from '../src/lib/db/client';
 import { logger } from '../src/lib/logging/logger';
 import { getSpanProcessor, shutdownLangfuse } from '../src/lib/observability/langfuse';
-import { sweep } from '../src/lib/session/sweeper';
+import { sweep } from '../src/lib/workspace/sweeper';
 
 /** Hourly, on the hour. */
 const SWEEP_SCHEDULE = process.env.SWEEP_SCHEDULE ?? '0 * * * *';

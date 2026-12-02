@@ -31,6 +31,9 @@ const schema = z.object({
   // (Phase 2), decrypted per call.
   NOTION_TOKEN: z.string().min(1).optional(),
 
+  // Admin connection to our own demo Supabase; used only by the seed script.
+  DEMO_SUPABASE_ADMIN_URL: z.preprocess((v) => v || undefined, z.string().url().optional()),
+
   COGNEE_BASE_URL: z.string().url(),
   COGNEE_API_KEY: z.string().min(1),
   COGNEE_TENANT_ID: z.string().min(1),

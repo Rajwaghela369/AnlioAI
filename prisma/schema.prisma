@@ -1,12 +1,5 @@
-// Session management for Anlio AI.
-//
-// This database belongs to us and holds nothing else: no business records, no
-// customer data. A visitor's business data lives in their own Notion workspace
-// or Supabase project, and their memory in their own Cognee dataset. What is
-// here is only what is needed to run a temporary session and, more importantly,
-// to erase everything it ever created.
-//
-// See docs/mvp-project-plan.md → "Session store and deletion tracking".
+// Our own database: accounts' workspaces and what is needed to erase them.
+// Never business records or customer data.
 
 generator client {
   provider = "prisma-client"
@@ -17,34 +10,24 @@ datasource db {
   provider = "postgresql"
 }
 
-enum SessionStatus {
+enum WorkspaceStatus {
+  onboarding
   active
   deleting
-  deleted
   deletion_failed
 
-  @@map("session_status")
+  @@map("workspace_status")
 }
 
-enum SessionEndReason {
+enum WorkspaceEndReason {
   user_request
-  expired
+  abandoned
 
-  @@map("session_end_reason")
+  @@map("workspace_end_reason")
 }
 
-enum DataSourceMode {
-  notion
-  supabase
-
-  @@map("data_source_mode")
-}
-
-/// Every resource kind a session can create, and that deletion must therefore
-/// be able to remove. Adding a kind here is a reminder to add a deletion step.
+/// Everything a workspace can create that deletion must remove.
 enum ResourceKind {
-  notion_page
-  notion_database
   cognee_dataset
   upload
   checkpoint_thread
@@ -62,89 +45,74 @@ enum StepStatus {
   @@map("step_status")
 }
 
-/// A temporary demo session. It is the unit of isolation: every request carries
-/// its ID, and agents, datasets, tools and traces are scoped to it.
-model Session {
-  id     String        @id @default(uuid()) @db.Uuid
-  status SessionStatus @default(active)
+/// One business set up by its owner. Does not expire.
+model Workspace {
+  id          String          @id @default(uuid()) @db.Uuid
+  /// Neon Auth user ID; null for our own demo workspaces.
+  ownerUserId String?         @map("owner_user_id")
+  name        String
+  status      WorkspaceStatus @default(onboarding)
 
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  /// Seven days from creation, set by the database so no caller can extend it.
-  expiresAt DateTime @default(dbgenerated("now() + interval '7 days'")) @map("expires_at") @db.Timestamptz(6)
-  endReason SessionEndReason? @map("end_reason")
-  /// When the sweeper last took this session for deletion. Together with
-  /// `deletion_steps.attempts` it decides when another sweeper may take it
-  /// over, so a worker that dies mid-job does not strand a session forever.
-  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(6)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  endReason WorkspaceEndReason? @map("end_reason")
+  /// When a sweeper last took this workspace for deletion.
+  claimedAt DateTime?           @map("claimed_at") @db.Timestamptz(6)
 
-  dataSource         DataSourceMode? @map("data_source")
-  notionWorkspaceId  String?         @map("notion_workspace_id")
-  supabaseProjectRef String?         @map("supabase_project_ref")
+  supabaseProjectRef String? @map("supabase_project_ref")
+  notionWorkspaceId  String? @map("notion_workspace_id")
 
-  /// Credentials, AES-256-GCM encrypted in the Next.js server. The master key
-  /// lives only in the server's environment, so a copy of this database on its
-  /// own reveals nothing. See src/lib/crypto/secrets.ts.
-  geminiKeyEnc   Bytes? @map("gemini_key_enc")
-  notionTokenEnc Bytes? @map("notion_token_enc")
-  supabaseKeyEnc Bytes? @map("supabase_key_enc")
+  /// AES-256-GCM, bound to the workspace ID and field (src/lib/crypto/secrets.ts).
+  supabaseDbUrlEnc Bytes? @map("supabase_db_url_enc")
+  notionTokenEnc   Bytes? @map("notion_token_enc")
 
-  /// Pages created in the visitor's own Notion belong to the visitor. The
-  /// delete screen offers to remove them; this records that choice.
-  deleteNotionPages Boolean @default(false) @map("delete_notion_pages")
-
-  resources     SessionResource[]
+  resources     WorkspaceResource[]
   deletionSteps DeletionStep[]
 
-  @@index([status, expiresAt])
-  @@map("sessions")
+  @@index([ownerUserId])
+  @@index([status, updatedAt])
+  @@map("workspaces")
 }
 
-/// Everything created for a session, registered at creation time. Without this
-/// row there is no way to find the resource later, so registering is not
-/// optional — it is what makes erasure possible.
-model SessionResource {
-  id        BigInt   @id @default(autoincrement())
-  sessionId String   @map("session_id") @db.Uuid
-  kind      ResourceKind
-  /// The resource's own identifier in its service: a Notion page ID, a Cognee
-  /// dataset name, an upload path, a thread ID, a Langfuse session ID.
-  ref       String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+/// Registered when created, so deletion can find it later.
+model WorkspaceResource {
+  id          BigInt       @id @default(autoincrement())
+  workspaceId String       @map("workspace_id") @db.Uuid
+  kind        ResourceKind
+  /// The resource's ID in its own service.
+  ref         String
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@unique([sessionId, kind, ref])
-  @@index([sessionId])
-  @@map("session_resources")
+  @@unique([workspaceId, kind, ref])
+  @@index([workspaceId])
+  @@map("workspace_resources")
 }
 
-/// Progress of the deletion job, one row per step. Each step is safe to repeat
-/// and records done, skipped or failed with the error, so an interrupted job
-/// resumes instead of starting over.
+/// Deletion job progress, one row per step, so a run can resume.
 model DeletionStep {
-  sessionId String     @map("session_id") @db.Uuid
-  step      String
-  status    StepStatus @default(pending)
-  attempts  Int        @default(0)
-  lastError String?    @map("last_error")
-  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workspaceId String     @map("workspace_id") @db.Uuid
+  step        String
+  status      StepStatus @default(pending)
+  attempts    Int        @default(0)
+  lastError   String?    @map("last_error")
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@id([sessionId, step])
+  @@id([workspaceId, step])
   @@map("deletion_steps")
 }
 
-/// What remains after deletion: proof that it happened, with no personal data.
-/// Keyed by a hash of the session ID, so it cannot be traced back to a visitor
-/// but can still answer "was this session deleted, and when".
+/// Proof of deletion without personal data, keyed by a hash of the workspace ID.
 model DeletionReceipt {
-  sessionHash String   @id @map("session_hash")
-  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
-  deletedAt   DateTime @map("deleted_at") @db.Timestamptz(6)
-  endReason   SessionEndReason @map("end_reason")
-  /// Step names with their final state, done or skipped.
-  steps       Json
+  workspaceHash String             @id @map("workspace_hash")
+  createdAt     DateTime           @map("created_at") @db.Timestamptz(6)
+  deletedAt     DateTime           @map("deleted_at") @db.Timestamptz(6)
+  endReason     WorkspaceEndReason @map("end_reason")
+  /// Step names with their final state.
+  steps         Json
 
   @@map("deletion_receipts")
 }

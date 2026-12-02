@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { UserMenu } from '@/components/app/user-menu';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function AppLayout({ children }: LayoutProps<'/'>) {
   return (
@@ -7,7 +9,19 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
         <span className="font-semibold tracking-tight">Anlio AI</span>
         <UserMenu />
       </header>
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="flex flex-1 flex-col">
+        {/* Pages here read the session, so they render on request (cacheComponents). */}
+        <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+      </main>
+    </div>
+  );
+}
+
+function PageSkeleton() {
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-10">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="mx-auto h-64 w-full max-w-2xl" />
     </div>
   );
 }

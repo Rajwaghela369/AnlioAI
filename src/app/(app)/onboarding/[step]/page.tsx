@@ -4,6 +4,9 @@ import { StepBar } from '@/components/onboarding/step-bar';
 import { requireOnboarding } from '@/lib/onboarding/guard';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
+// Signed-in page: wait for the session check rather than prerender a shell.
+export const instant = false;
+
 const descriptions: Record<string, string> = {
   connect_supabase: 'Connect the read-only business data Anlio AI will learn from.',
   describe_business: 'Tell Anlio AI about your business, customers, and support style.',

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { authClient } from '@/lib/auth/client';
 import { AuthCard } from '@/components/auth/auth-card';
@@ -22,7 +21,6 @@ const schema = z
   });
 
 export default function SignUpPage() {
-  const router = useRouter();
   const [values, setValues] = useState({ name: '', email: '', password: '', confirm: '' });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -46,8 +44,8 @@ export default function SignUpPage() {
         setError(response.error.message ?? 'We could not create your account. Try again.');
         return;
       }
-      router.push('/onboarding');
-      router.refresh();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load so the server sees the new session cookie
+      window.location.assign('/onboarding');
     } catch {
       setError('We could not create your account. Try again.');
     } finally {

@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { LogOut } from 'lucide-react';
 import { authClient } from '@/lib/auth/client';
@@ -29,7 +28,6 @@ function initials(name: string | null | undefined, email: string) {
 }
 
 export function UserMenu() {
-  const router = useRouter();
   const session = authClient.useSession();
   const user = session.data?.user;
   if (session.isPending || !user)
@@ -41,8 +39,8 @@ export function UserMenu() {
         toast.error('Could not sign out. Try again.');
         return;
       }
-      router.push('/');
-      router.refresh();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load so the server sees the new session cookie
+      window.location.assign('/');
     } catch {
       toast.error('Could not sign out. Try again.');
     }

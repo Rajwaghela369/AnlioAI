@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { authClient } from '@/lib/auth/client';
 import { AuthCard } from '@/components/auth/auth-card';
@@ -15,7 +14,6 @@ const schema = z.object({
 });
 
 export default function SignInPage() {
-  const router = useRouter();
   const [values, setValues] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -34,8 +32,8 @@ export default function SignInPage() {
         setError(response.error.message ?? 'We could not sign you in. Try again.');
         return;
       }
-      router.push('/onboarding');
-      router.refresh();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full load so the server sees the new session cookie
+      window.location.assign('/onboarding');
     } catch {
       setError('We could not sign you in. Try again.');
     } finally {

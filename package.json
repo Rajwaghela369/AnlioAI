@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:infra": "tsx scripts/check-infra.ts",
+    "seed:nordhaus": "tsx scripts/seed-nordhaus.ts",
     "gen:key": "tsx scripts/gen-master-key.ts",
     "models": "tsx scripts/list-models.ts",
     "db:generate": "prisma generate",

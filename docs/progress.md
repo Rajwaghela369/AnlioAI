@@ -319,3 +319,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 parts 0–1: shadcn/ui, onboarding state and guard, consultancy demo (Supabase + Notion), Neon Auth login and password reset. Prettier added. Raj tests the major flows himself. |
 | 2026-12-02 | Phase 2 part 2: Connect Supabase (URI checks, read-only proof by privileges, discovery, column flags, routes with `{ error }` handling). |
 | 2026-12-02 | Phase 2 part 3: Describe your business (PDF text, LangChain `createAgent` with structured output, Langfuse tracing in the Next app). |
+| 2026-12-02 | Agents switched from Gemini to OpenAI (`gpt-5.4-mini`, Responses API, low reasoning) through LangChain: `gemini-3-flash-preview` answered 503 or not at all in about half the runs; OpenAI drafts the brief in ~4 s. No-credit errors fail fast (`quota_exhausted`). |

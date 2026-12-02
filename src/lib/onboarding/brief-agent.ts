@@ -1,6 +1,6 @@
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { createAgent, toolStrategy } from 'langchain';
-import { isBusyError, platformModel, traced } from '@/lib/agents/model';
+import { isBusyError, isQuotaError, platformModel, traced } from '@/lib/agents/model';
 import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
 import { briefOutputSchema, type BriefOutput } from './brief-types';
@@ -16,7 +16,7 @@ Write everything in the language the description itself is written in, even when
 answers customers in other languages. Be concise. If something is not described, keep it short and generic.
 The table names only tell you what data exists; never write rules about tables or databases.`;
 
-// Gemini (preview) is often briefly overloaded; a retry after a short pause usually works.
+// The model API is sometimes briefly overloaded; a retry after a short pause usually works.
 const ATTEMPTS = 3;
 const ATTEMPT_LIMIT_MS = 40_000;
 const PAUSE_MS = [2_000, 5_000];
@@ -25,7 +25,7 @@ let agent: ReturnType<typeof buildAgent> | undefined;
 
 function buildAgent() {
   return createAgent({
-    model: platformModel({ thinking: 'LOW' }),
+    model: platformModel({ effort: 'low' }),
     tools: [],
     systemPrompt: INSTRUCTIONS,
     // On a malformed answer the model is told what was wrong and tries again.
@@ -84,7 +84,7 @@ export async function runBriefAgent(
         workspace_id: workspaceId,
         attempt,
         ms: Date.now() - started,
-        reason: timedOut ? 'timeout' : busy ? 'model_busy' : (error as Error).name,
+        reason: failureReason(error, timedOut, busy),
       });
       const retry = (timedOut || busy) && attempt < ATTEMPTS;
       if (!retry) {
@@ -95,6 +95,14 @@ export async function runBriefAgent(
     }
   }
   throw new HttpError(502, 'The AI could not draft this right now. Please try again.');
+}
+
+function failureReason(error: unknown, timedOut: boolean, busy: boolean): string {
+  if (timedOut) return 'timeout';
+  if (busy) return 'model_busy';
+  if (isQuotaError(error)) return 'quota_exhausted';
+  const status = (error as { status?: number }).status;
+  return status ? `http_${status}` : (error as Error).name;
 }
 
 function toUserError(timedOut: boolean, busy: boolean): HttpError {

@@ -248,7 +248,7 @@ and write only through the back-office adapter.
 | Worker | Node worker in the same repo (node-cron): pollers, syncs, schedules, deletion |
 | Auth | Neon Auth (Better Auth), email + password |
 | Database (ours) | Neon Postgres with Prisma (`@prisma/adapter-pg`) |
-| LLM | Google Gemini, platform key |
+| LLM | OpenAI (`OPENAI_MODEL`, default `gpt-5.4-mini`, Responses API) for agents, via LangChain; Gemini kept for the infra check and embeddings |
 | Agents | LangChain.js `createAgent`, LangGraph Postgres checkpointer on Neon, `@langchain/mcp-adapters` |
 | Memory | Cognee Cloud (EU), HTTP API |
 | Client data | Supabase (read-only role, connection string) |

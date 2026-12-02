@@ -12,7 +12,8 @@ const booleanish = z
   .transform((v) => (v === undefined ? true : v === 'true' || v === '1'));
 
 /** Optional variable; an empty value in .env counts as not set. */
-const optional = <T extends z.ZodType>(type: T) => z.preprocess((v) => v || undefined, type.optional());
+const optional = <T extends z.ZodType>(type: T) =>
+  z.preprocess((v) => v || undefined, type.optional());
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -29,11 +30,9 @@ const schema = z.object({
   NEON_AUTH_COOKIE_SECRET: optional(z.string().min(32)),
 
   // 32 bytes, base64 — AES-256-GCM master key for stored credentials.
-  SESSION_MASTER_KEY: z
-    .string()
-    .refine((v) => Buffer.from(v, 'base64').length === 32, {
-      message: 'SESSION_MASTER_KEY must be 32 bytes encoded as base64',
-    }),
+  SESSION_MASTER_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, {
+    message: 'SESSION_MASTER_KEY must be 32 bytes encoded as base64',
+  }),
 
   // Notion internal integration, for local development and demo setup.
   NOTION_TOKEN: optional(z.string().min(1)),
@@ -54,6 +53,10 @@ const schema = z.object({
   // The tenant host does not name a region, so the workspace region is
   // declared here and held to the EU rule below.
   COGNEE_REGION: z.string().min(2).default('eu'),
+
+  // Agents (LangChain) run on OpenAI; Gemini stays for the infra check and embeddings.
+  OPENAI_API_KEY: z.string().min(1),
+  OPENAI_MODEL: z.string().min(1).default('gpt-5.4-mini'),
 
   GEMINI_API_KEY: z.string().min(1),
   GEMINI_MODEL: z.string().min(1).default('gemini-3-flash-preview'),
@@ -123,7 +126,10 @@ export function checkEuRegions(e: Env = getEnv()): RegionFinding[] {
 
   const authHost = e.NEON_AUTH_BASE_URL ? safeHost(e.NEON_AUTH_BASE_URL) : undefined;
   if (authHost && !EU_NEON_HINTS.some((hint) => authHost.includes(hint))) {
-    findings.push({ service: 'Neon Auth', detail: `host "${authHost}" does not name an EU region` });
+    findings.push({
+      service: 'Neon Auth',
+      detail: `host "${authHost}" does not name an EU region`,
+    });
   }
 
   // Cognee Cloud hosts are tenant-<id>.aws|gcp.cognee.ai — the region is not in

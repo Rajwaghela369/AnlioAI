@@ -32,7 +32,7 @@
     "@base-ui/react": "^1.9.0",
     "@google/genai": "^3.6.1",
     "@langchain/core": "^1.5.1",
-    "@langchain/google-genai": "^2.3.8",
+    "@langchain/openai": "^1.8.6",
     "@langfuse/client": "^6.1.1",
     "@langfuse/langchain": "^6.2.0",
     "@langfuse/otel": "^6.1.1",

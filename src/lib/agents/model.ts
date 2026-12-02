@@ -1,29 +1,38 @@
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import { ChatOpenAI } from '@langchain/openai';
 import { CallbackHandler } from '@langfuse/langchain';
 import { getEnv } from '@/lib/config/env';
 
-/** Gemini on the platform key, for onboarding and back-office agents (not customer chat). */
-export function platformModel(
-  options: { temperature?: number; thinking?: 'LOW' | 'MEDIUM' | 'HIGH' } = {},
-) {
+export type ReasoningEffort = 'low' | 'medium' | 'high';
+
+/** OpenAI on the platform key, for onboarding and back-office agents (not customer chat). */
+export function platformModel(options: { effort?: ReasoningEffort } = {}) {
   const env = getEnv();
-  return new ChatGoogleGenerativeAI({
-    apiKey: env.GEMINI_API_KEY,
-    model: env.GEMINI_MODEL,
-    // Current flash models are only served on v1beta.
-    apiVersion: 'v1beta',
-    temperature: options.temperature ?? 0.2,
+  return new ChatOpenAI({
+    apiKey: env.OPENAI_API_KEY,
+    model: env.OPENAI_MODEL,
+    reasoning: { effort: options.effort ?? 'low' },
+    // Tools together with a reasoning effort need the Responses API on current models.
+    useResponsesApi: true,
     // Callers retry themselves, so each attempt is visible in the logs.
     maxRetries: 0,
-    ...(options.thinking ? { thinkingConfig: { thinkingLevel: options.thinking } } : {}),
-    ...(options.thinking ? { thinkingConfig: { thinkingLevel: options.thinking } } : {}),
   });
 }
 
-/** Gemini is overloaded or rate limited (503 / 429): worth trying again shortly. */
+/** The account has no credits or quota left; retrying will not help. */
+export function isQuotaError(error: unknown): boolean {
+  const err = error as { name?: string; code?: string; message?: string };
+  return (
+    err.name === 'RateLimitQuotaExhaustedError' ||
+    err.code === 'insufficient_quota' ||
+    /no credits remaining|insufficient_quota/i.test(err.message ?? '')
+  );
+}
+
+/** Overloaded or rate limited (429 / 5xx): worth trying again shortly. */
 export function isBusyError(error: unknown): boolean {
+  if (isQuotaError(error)) return false;
   const status = (error as { status?: number }).status;
-  return status === 503 || status === 429 || /\[(503|429)\b/.test((error as Error).message ?? '');
+  return status === 429 || (status !== undefined && status >= 500);
 }
 
 /** Per-call options: a Langfuse trace tagged with the workspace, so deletion can find it. */

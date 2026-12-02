@@ -4,13 +4,14 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 1 done (2 Dec 2026). Next: Phase 2, the Onboarding Agent.
+**Now:** Phase 1 done (2 Dec 2026). Phase 2 planned part by part; next is
+part 0 (base and demo data).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
 | --- | --- |
 | 1 · Foundation and data | **done** |
-| 2 · Onboarding Agent (backend + frontend) | planned |
+| 2 · Onboarding Agent (backend + frontend) | **next**: planned in 8 parts |
 | 3 · Front-line and back-office agents (3a working path, 3b completion) | planned |
 | 4 · Data privacy, guardrails, core services | planned |
 | 5 · Product and demo readiness | planned |
@@ -146,6 +147,85 @@ part is replaced by Supabase.
 
 ---
 
+## Phase 2 — Onboarding Agent (backend + frontend)
+
+> **Goal:** a business owner sets up their own support brain by chat: Supabase,
+> ontology, Notion back office, no code changes.
+>
+> **Done when:** NordHaus (new back office) and the consultancy (existing back
+> office mapped) are both onboarded through the UI, and both brains answer
+> questions about their own data.
+
+**How we build it:** part by part in flow order, backend and frontend together.
+For each part: define the contract (route, Zod shapes, what Neon stores) → I build
+the backend while Codex builds the screen → connect, click through once, commit.
+
+| Part | What | State |
+| --- | --- | --- |
+| 0 | Base and demo data | open |
+| 1 | Login | open |
+| 2 | Connect Supabase | open |
+| 3 | Describe the business | open |
+| 4 | Ontology Designer | open |
+| 5 | Preview the brain | open |
+| 6 | Notion and back office | open |
+| 7 | Review, build, ready | open |
+
+### Part 0 — Base and demo data
+- [ ] shadcn/ui set up; app layout; onboarding shell with the step bar
+- [ ] Neon: onboarding state per workspace (current step, drafts as JSON)
+- [ ] Route guard: a logged-in owner without a finished workspace lands in onboarding
+- [ ] Consultancy demo: second EU Supabase project (you: create it, send the pooler URI); schema + seed (~40 students, ~60 applications, 3 packages, FAQ; `--small`); planted scholarship question
+- [ ] Consultancy's existing "Support Tickets" database in Notion (stand-in for a client's back office)
+
+### Part 1 — Login
+- [ ] Neon Auth enabled on the Neon project (you, guided)
+- [ ] Sign up, log in, log out, password reset (Better Auth)
+- [ ] First login creates the owner's workspace (`onboarding`)
+
+### Part 2 — Connect Supabase
+- [ ] Screen: instructions + the read-only SQL script to copy; paste the connection string
+- [ ] Check: connects, is read-only (a write is refused), EU region, scope limits (`public`, ≤ ~25 tables)
+- [ ] Store encrypted; run discovery; show the tables found
+- [ ] Automatic sensitive-column flags (names + samples), owner can change them
+
+### Part 3 — Describe the business
+- [ ] Text box or PDF upload (PDF → text, not stored)
+- [ ] AI drafts: business summary, rule sentences, business pack (tone, greeting, languages, what the agent may say)
+- [ ] Owner edits and confirms each; saved as drafts
+
+### Part 4 — Ontology Designer
+- [ ] First draft from discovery + brief (Zod-valid, checked against the schema)
+- [ ] Designer agent with tools only: add/rename/remove type, set role, add/remove field, set privacy, add/remove relation; each with an explanation
+- [ ] Chat screen + live React Flow diagram; undo
+- [ ] Validation errors shown in plain words; limit ≤ 15 types
+- [ ] Compile for Cognee (`graphModel`, ontology file) behind a switch
+
+### Part 5 — Preview the brain
+- [ ] ~20 records into a temporary dataset (registered as a resource)
+- [ ] "Ask your brain" box; compare default extraction vs. compiled ontology once
+- [ ] Temporary dataset deleted when leaving the step
+
+### Part 6 — Notion and back office
+- [ ] Notion OAuth (public integration; you create it) with the internal token as the local fallback
+- [ ] Discovery of pages and databases the owner shared
+- [ ] Back-office contract v1 in code (Requests, Decisions, Staff & Roles, Decision Rules + Reports)
+- [ ] Create from template, or map existing databases (fields + every status value); add properties only with approval
+- [ ] Staff & Roles filled in by the owner; rule sentences written to Decision Rules
+- [ ] Back-office adapter: re-checks the mapping on every use
+
+### Part 7 — Review, build, ready
+- [ ] Review screen: ontology, back-office mapping, rules, business pack; approve
+- [ ] Build in the worker with progress (sync + cognify), ontology v1 saved
+- [ ] A test request written through the adapter, then removed
+- [ ] Ready screen; workspace becomes `active`
+- [ ] Exit check: onboard NordHaus and the consultancy through the UI; ask each brain one question (small data)
+
+**Needed from you along the way:** the second Supabase project (part 0), enabling
+Neon Auth (part 1), a public Notion integration for OAuth (part 6).
+
+---
+
 ## Decisions
 
 ### Plan v2 (2 Dec 2026)
@@ -235,3 +315,4 @@ part is replaced by Supabase.
 | 2026-12-02 | Step 4: first-plan code removed (NordHaus Notion map and seed, schema scripts, starter page). Typecheck and lint clean. |
 | 2026-12-02 | Steps 5–9: workspace model (migration `workspace_model`), NordHaus in Supabase, read-only role with RLS policies, discovery, ontology format. Platform Gemini key only. |
 | 2026-12-02 | Step 10: engine, memory index, `brain:build`, `cognee:ask`. Exit check passes on small data. Supabase added to `check:infra` (8/8). **Phase 1 done.** |
+| 2026-12-02 | Phase 2 planned in 8 parts, backend and frontend together. Added: Cognee compile, business pack, review screen, consultancy demo data, preview cleanup, scope limits. |

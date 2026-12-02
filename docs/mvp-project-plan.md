@@ -312,19 +312,35 @@ from the Supabase demo data.
 ### Phase 2: Onboarding Agent (backend and frontend)
 
 Flow: **Sign up / log in → Connect Supabase → Describe business → Design
-ontology → Preview brain → Connect Notion → Set up back office → Build brain →
-Ready.** State is saved in Neon so onboarding resumes after a refresh.
+ontology → Preview brain → Connect Notion → Set up back office → Review and
+approve → Build brain → Ready.** State is saved in Neon so onboarding resumes
+after a refresh.
 
 - Neon Auth login.
 - Supabase: read-only check, discovery, automatic sensitive-column flags.
-- Brief: text or PDF → business summary + business rules as sentences.
+- Brief: text or PDF → business summary, business rules as sentences, and the
+  **business pack** (tone, greeting, languages, what the agent may say).
 - Ontology Designer: automatic first draft, chat with tools, live React Flow
-  diagram, explanations per suggestion, undo; validation and compiling in code.
-- Preview: ~20 records into a temporary dataset; "Ask your brain".
+  diagram, explanations per suggestion, undo; validation in code, and
+  **compiled for Cognee** (`graphModel`, ontology file), kept only if the
+  preview answers better than default extraction.
+- Preview: ~20 records into a temporary dataset; "Ask your brain"; the dataset
+  is registered and deleted afterwards.
 - Notion: OAuth (token fallback locally), discovery, back-office contract
   created or mapped, Staff & Roles, rules written to Decision Rules.
+- **Review and approve:** ontology, back-office mapping, rule sentences and
+  business pack on one screen before anything is built.
 - Build: full sync in the worker with progress; ontology v1; a test request
   through the adapter.
+- **Consultancy demo data:** a second EU Supabase with its seed, and an existing
+  "Support Tickets" database in Notion to be mapped.
+
+**Scope limits (MVP):** one Supabase schema (`public`), at most ~25 tables and
+15 ontology types, one Notion workspace, only the four contract databases plus
+Reports, and every ontology change made through the designer's tools.
+
+**Built part by part,** backend and frontend together, in flow order, so
+onboarding works up to the last finished part (see `progress.md`).
 
 **Done when:** NordHaus (new back office) and the consultancy (existing back
 office mapped) are both onboarded through the UI without code changes, and both

@@ -189,6 +189,7 @@ async function seed() {
 
     await client.query('commit');
     console.log(`Seeded NordHaus (${small ? 'small' : 'default'}): ${customers.length} customers, ${products.length} products, ${orders.length} orders, ${ticketRows.length} tickets, ${staffRows.length} staff, ${appointmentRows.length} appointments.`);
+    console.log('Next: npm run setup:nordhaus (re-creates the read-only access).');
   } catch (error) {
     await client.query('rollback');
     throw error;

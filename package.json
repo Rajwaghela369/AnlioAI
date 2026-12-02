@@ -19,7 +19,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "setup:nordhaus": "tsx scripts/setup-nordhaus-workspace.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

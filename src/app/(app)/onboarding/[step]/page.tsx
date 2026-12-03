@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StepBar } from '@/components/onboarding/step-bar';
 import { ConnectBrainStep } from '@/components/onboarding/connect-brain-step';
 import { ConnectNotionStep } from '@/components/onboarding/connect-notion-step';
+import { SetUpBackOfficeStep } from '@/components/onboarding/set-up-back-office-step';
 import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
 import { DescribeBusinessStep } from '@/components/onboarding/describe-business-step';
 import { DesignOntologyStep } from '@/components/onboarding/design-ontology-step';
@@ -14,6 +15,7 @@ import { getPreviewBrainView } from '@/lib/onboarding/preview-step';
 import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { getConnectBrainView } from '@/lib/onboarding/brain-step';
 import { getConnectNotionView } from '@/lib/onboarding/notion-step';
+import { getSetUpBackOfficeView } from '@/lib/onboarding/back-office-step';
 import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
 
 // Signed-in page: wait for the session check rather than prerender a shell.
@@ -70,6 +72,14 @@ export default async function OnboardingStepPage({
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
         <StepBar current={step} />
         <ConnectNotionStep view={await getConnectNotionView(context.workspaceId)} />
+      </div>
+    );
+  }
+  if (step === 'set_up_back_office') {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <SetUpBackOfficeStep view={await getSetUpBackOfficeView(context.workspaceId)} />
       </div>
     );
   }

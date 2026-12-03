@@ -230,6 +230,8 @@ export async function confirmPreview(workspaceId: string): Promise<{ next: strin
   if (draft?.status !== 'ready') throw new HttpError(409, 'Build the preview brain first.');
 
   await cleanupPreview(workspaceId);
+  // Answers and example questions quote records; they leave with the test brain.
+  await saveDraft(workspaceId, 'preview', { ...draft, answers: [], examples: [] });
   if (stepIndex(step) < stepIndex('connect_notion')) await goToStep(workspaceId, 'connect_notion');
   return { next: '/onboarding/connect_notion' };
 }

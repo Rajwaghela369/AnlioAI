@@ -211,11 +211,12 @@ the backend while Codex builds the screen → connect, click through once, commi
 
 ### Part 6 — Notion and back office
 - [x] 6a Connect Notion: the owner's own internal integration (secret + one shared page), checked (key, page shared, can write) and stored encrypted; no OAuth, no Notion env for clients. Calls go through `notionFor(workspaceId)`; deletion forgets the key (internal keys cannot be revoked by API)
-- [ ] 6b Discovery of the databases inside the shared page
-- [ ] Back-office contract v1 in code (Requests, Decisions, Staff & Roles, Decision Rules + Reports)
-- [ ] Create from template, or map existing databases (fields + every status value); add properties only with approval
-- [ ] Staff & Roles filled in by the owner; rule sentences written to Decision Rules
-- [ ] Back-office adapter: re-checks the mapping on every use
+- [x] 6b Discovery of the databases inside the shared page (titles, field names and options; never rows)
+- [x] Back-office contract v1 in code (`src/lib/backoffice/contract.ts`: Requests, Decisions, Staff & Roles, Decision Rules + Reports page)
+- [x] Create from template, or map existing databases: one small AI call suggests, code checks every pick, the owner confirms with dropdowns; missing fields and status values are added only when ticked; never renamed or deleted. "Change setup" trashes only what we created
+- [x] Staff & Roles filled in by the owner and written straight to Notion (Neon keeps counts and row IDs only); kept rule sentences written to Decision Rules; saving again replaces the rows
+- [x] Back-office adapter (`backOfficeFor`): create/read/remove a request, re-checks the mapping on every write
+- [x] Preview answers and example questions are cleared when leaving Preview the brain (they quote records)
 
 ### Part 7 — Review, build, ready
 - [ ] Review screen: ontology, back-office mapping, rules, business pack; approve
@@ -330,3 +331,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-03 | Preview simplified to one test brain built with the owner's map; the default brain, comparison and choice are removed. |
 | 2026-12-03 | Own Cognee per business: new step Connect your brain, per-workspace Cognee connection, deletion order cognee → keys. Our Cognee tenant wiped (NordHaus brain and default_dataset; NordHaus memory index cleared). |
 | 2026-12-03 | Part 6a: Connect Notion with the business's own internal integration and one shared page; new step Set up back office; Notion OAuth settings and the revoke deletion step removed. |
+| 2026-12-03 | Part 6 complete: Set up back office (discover, create or map with AI suggestion + owner check, staff and rules to Notion, adapter). Tested on throwaway Notion pages, then trashed. |

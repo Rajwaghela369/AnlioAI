@@ -313,7 +313,7 @@ from the Supabase demo data.
 ### Phase 2: Onboarding Agent (backend and frontend)
 
 Flow: **Sign up / log in → Connect Supabase → Describe business → Design
-ontology → Connect your brain (own Cognee Cloud) → Preview brain → Connect Notion → Set up back office → Review and
+ontology → Connect your brain (own Cognee Cloud) → Preview brain → Connect Notion (own integration) → Set up back office → Review and
 approve → Build brain → Ready.** State is saved in Neon so onboarding resumes
 after a refresh.
 
@@ -327,8 +327,8 @@ after a refresh.
   for the brain.
 - Preview: ~20 records into a temporary dataset built with the map; "Ask your brain"; the dataset
   is registered and deleted afterwards.
-- Notion: OAuth (token fallback locally), discovery, back-office contract
-  created or mapped, Staff & Roles, rules written to Decision Rules.
+- Notion: the business's own internal integration (secret + one shared page,
+  stored encrypted), discovery inside that page, back-office contract created or mapped, Staff & Roles, rules written to Decision Rules.
 - **Review and approve:** ontology, back-office mapping, rule sentences and
   business pack on one screen before anything is built.
 - Build: full sync in the worker with progress; ontology v1; a test request

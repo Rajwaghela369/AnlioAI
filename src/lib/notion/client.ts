@@ -3,19 +3,9 @@ import { getEnv } from '@/lib/config/env';
 import { logger } from '@/lib/logging/logger';
 
 /**
- * Notion access.
- *
- * Two kinds of caller, one client:
- *
- * - **Local development.** Uses `NOTION_TOKEN`, an internal integration on our
- *   own workspace.
- * - **A client business.** Connects its own workspace through OAuth (Phase 2),
- *   and its token is decrypted per call. `clientForToken` is
- *   that path, the same shape as Gemini's.
- *
- * Notion allows roughly three requests per second per integration and answers
- * 429 with `Retry-After` when that is exceeded. Rather than hope, every call
- * goes through a queue that paces itself, and retries on 429, 5xx and conflicts.
+ * Notion access. A business's own integration comes from `notionFor(workspaceId)`;
+ * `getPlatformNotion()` is our demo workspace, for seed scripts only.
+ * Every call is paced (about three per second) and retried on 429, 5xx and conflicts.
  */
 
 const RATE_LIMIT_PER_SECOND = 3;
@@ -35,7 +25,7 @@ export function clientForToken(token: string): Client {
 
 let platform: Client | undefined;
 
-/** Our own workspace. Not for client businesses. */
+/** Our own demo workspace, for seed scripts. Never for a client business. */
 export function getPlatformNotion(): Client {
   const token = getEnv().NOTION_TOKEN;
   if (!token) {

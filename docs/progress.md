@@ -210,8 +210,8 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Test dataset and ontology deleted on Continue (best effort; leftovers stay registered for workspace deletion)
 
 ### Part 6 — Notion and back office
-- [ ] Notion OAuth (public integration; you create it) with the internal token as the local fallback
-- [ ] Discovery of pages and databases the owner shared
+- [x] 6a Connect Notion: the owner's own internal integration (secret + one shared page), checked (key, page shared, can write) and stored encrypted; no OAuth, no Notion env for clients. Calls go through `notionFor(workspaceId)`; deletion forgets the key (internal keys cannot be revoked by API)
+- [ ] 6b Discovery of the databases inside the shared page
 - [ ] Back-office contract v1 in code (Requests, Decisions, Staff & Roles, Decision Rules + Reports)
 - [ ] Create from template, or map existing databases (fields + every status value); add properties only with approval
 - [ ] Staff & Roles filled in by the owner; rule sentences written to Decision Rules
@@ -329,3 +329,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-03 | Phase 2 part 5: Preview the brain (two test brains, side-by-side answers, owner's choice, cleanup). Cognee Cloud refuses custom graph models, so the compiled form is now ontology file + extraction prompt (checked live on one document). |
 | 2026-12-03 | Preview simplified to one test brain built with the owner's map; the default brain, comparison and choice are removed. |
 | 2026-12-03 | Own Cognee per business: new step Connect your brain, per-workspace Cognee connection, deletion order cognee → keys. Our Cognee tenant wiped (NordHaus brain and default_dataset; NordHaus memory index cleared). |
+| 2026-12-03 | Part 6a: Connect Notion with the business's own internal integration and one shared page; new step Set up back office; Notion OAuth settings and the revoke deletion step removed. |

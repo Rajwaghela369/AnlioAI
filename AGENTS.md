@@ -24,6 +24,7 @@ Read `docs/mvp-project-plan.md` (the plan) and `docs/progress.md` (what is built
 - Never read `process.env` directly; use `getEnv()` from `@/lib/config/env` (add new variables there and to `.env.example`).
 - Logs: `logger` with an event name and flat fields; never log message text, keys or tokens.
 - Cognee: every call takes a connection from `brainFor(workspaceId)` (the business's own Cognee Cloud); never read `COGNEE_*` env outside `platformBrain()`. Only create, change or delete datasets and ontologies we registered as workspace resources.
+- Notion: business calls take a client from `notionFor(workspaceId)` (their own integration); `NOTION_*` env is for demo seed scripts only. Work only inside the page they shared.
 - Never write to a client's Supabase. Reads use the read-only role and parameterised SQL only.
 - `cacheComponents` is on in next.config.ts: never add `export const dynamic`/`revalidate`. Pages that read the session (guards, `auth.getSession`) add `export const instant = false`.
 - Imports use the `@/` alias for `src/`. Scripts live in `scripts/` and run with `tsx`.

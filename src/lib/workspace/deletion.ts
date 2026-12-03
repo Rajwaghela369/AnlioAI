@@ -2,17 +2,16 @@ import { deleteDatasetByName, deleteOntology, type CogneeConnection } from '@/li
 import { brainOfWorkspace } from '@/lib/cognee/connection';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
-import { revokeNotionToken } from '@/lib/notion/deletion';
 import { deleteSessionTraces } from '@/lib/observability/langfuse';
-import { openCredential, workspaceHash } from './service';
+import { workspaceHash } from './service';
 import type { PrismaClient, ResourceKind, Workspace } from '@/generated/prisma/client';
 
 // Rules: a step reports `skipped` only when a read proved nothing was there,
-// and every step is safe to repeat. The client's own Notion pages stay theirs.
+// and every step is safe to repeat. The client's own Notion pages stay theirs;
+// their internal integration cannot be revoked by API, so we forget its key.
 
 export const DELETION_STEPS = [
   'freeze',
-  'revoke_notion',
   // Before `keys`: deleting the brain's data needs the business's Cognee key.
   'cognee',
   'keys',
@@ -39,7 +38,6 @@ export function retryDueAfterMs(attempts: number): number {
 }
 
 export type DeletionAdapters = {
-  revokeNotionToken: (token: string) => Promise<void>;
   deleteUpload: (ref: string) => Promise<void>;
   deleteCogneeDataset: (brain: CogneeConnection, name: string) => Promise<'deleted' | 'absent'>;
   deleteCogneeOntology: (brain: CogneeConnection, key: string) => Promise<'deleted' | 'absent'>;
@@ -53,7 +51,6 @@ function notYet(what: string): never {
 }
 
 export const defaultAdapters: DeletionAdapters = {
-  revokeNotionToken,
   deleteUpload: () => notYet('An upload'),
   deleteCogneeDataset: (brain, name) => deleteDatasetByName(brain, name),
   deleteCogneeOntology: (brain, key) => deleteOntology(brain, key),
@@ -152,13 +149,6 @@ async function runStep(
       if (current.status === 'onboarding' || current.status === 'active') {
         throw new Error('Workspace went back into use; refusing to delete');
       }
-      return 'done';
-    }
-
-    case 'revoke_notion': {
-      const token = openCredential(workspace, 'notion_token');
-      if (!token) return 'skipped';
-      await adapters.revokeNotionToken(token);
       return 'done';
     }
 

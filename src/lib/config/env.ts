@@ -34,13 +34,11 @@ const schema = z.object({
     message: 'SESSION_MASTER_KEY must be 32 bytes encoded as base64',
   }),
 
-  // Notion internal integration, for local development and demo setup.
+  // Our own Notion integration, for demo seed scripts and live tests only.
+  // Each business connects its own Notion during onboarding (stored encrypted).
   NOTION_TOKEN: optional(z.string().min(1)),
   // A page shared with that integration; demo databases and test pages go under it.
   NOTION_DEMO_PARENT_PAGE_ID: optional(z.string().min(1)),
-  // Notion public integration, for clients connecting their own workspace.
-  NOTION_OAUTH_CLIENT_ID: optional(z.string().min(1)),
-  NOTION_OAUTH_CLIENT_SECRET: optional(z.string().min(1)),
 
   // Admin connections to our own demo Supabase projects; seed and setup scripts only.
   DEMO_SUPABASE_ADMIN_URL: optional(z.string().url()),

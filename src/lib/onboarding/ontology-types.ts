@@ -19,8 +19,6 @@ export type OntologyDraft = {
   chat: ChatTurn[];
   /** Cognee's format, made on Continue from the approved map. */
   compiled?: CompiledOntology;
-  /** Whether the brain uses `compiled` or Cognee's default; null until the preview decides. */
-  useCompiledInBrain?: boolean | null;
 };
 
 /** POST /api/onboarding/ontology/draft → OntologyDraft (also saved). */

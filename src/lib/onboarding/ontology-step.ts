@@ -31,7 +31,6 @@ export async function getOntologyDraft(workspaceId: string): Promise<OntologyDra
     history: draft.history ?? [],
     chat: draft.chat ?? [],
     compiled: draft.compiled,
-    useCompiledInBrain: draft.useCompiledInBrain ?? null,
   };
 }
 
@@ -145,7 +144,7 @@ export async function confirmOntology(workspaceId: string): Promise<{ next: stri
     throw new HttpError(409, 'Fix the listed problems before continuing.');
   }
   const compiled = compileForCognee(draft.ontology);
-  await saveDraft(workspaceId, 'ontology', { ...draft, compiled, useCompiledInBrain: null });
+  await saveDraft(workspaceId, 'ontology', { ...draft, compiled });
   logger.info('ontology.compiled', {
     workspace_id: workspaceId,
     classes: draft.ontology.types.length,

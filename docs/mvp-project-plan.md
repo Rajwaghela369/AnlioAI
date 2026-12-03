@@ -323,9 +323,9 @@ after a refresh.
   **business pack** (tone, greeting, languages, what the agent may say).
 - Ontology Designer: automatic first draft, chat with tools, live React Flow
   diagram, explanations per suggestion, undo; validation in code, and
-  **compiled for Cognee** (ontology file + extraction prompt), kept only if the
-  preview answers better than default extraction.
-- Preview: ~20 records into a temporary dataset; "Ask your brain"; the dataset
+  **compiled for Cognee** (ontology file + extraction prompt), always used
+  for the brain.
+- Preview: ~20 records into a temporary dataset built with the map; "Ask your brain"; the dataset
   is registered and deleted afterwards.
 - Notion: OAuth (token fallback locally), discovery, back-office contract
   created or mapped, Staff & Roles, rules written to Decision Rules.

@@ -202,9 +202,9 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Compile for Cognee (4c, `ontology/compile-cognee.ts`): the map as OWL/Turtle (uploaded with `POST /api/v1/ontologies`) plus an extraction prompt naming our types and links; Cognee Cloud refuses custom `graphModel` schemas (400 "not supported by Cloud"), so none is sent. Only normal fields go in. `npm run ontology:compile -- <workspaceId>` writes both to `.tmp/cognee/`
 
 ### Part 5 — Preview the brain
-- [x] ~25 connected sample records (3 customers, their records, what they point to; `engine/read.ts` readSample) into two temporary datasets, `default` and `compiled`, both registered as resources; the ontology file too (new resource kind `cognee_ontology`). Built after the response with `after()`; the screen polls
-- [x] "Ask your brain": one question to both, answers side by side, example questions from the sample; the owner's choice sets `useCompiledInBrain`
-- [x] Test datasets and ontology deleted on Continue (best effort; leftovers stay registered for workspace deletion)
+- [x] ~25 connected sample records (3 customers, their records, what they point to; `engine/read.ts` readSample) into one temporary dataset built with the owner's map (ontology file + extraction prompt); dataset and ontology registered as resources (new kind `cognee_ontology`). Built after the response with `after()`; the screen polls
+- [x] "Ask your brain": questions to the test brain, example questions from the sample. (The default-extraction comparison was dropped on 2026-12-03: the map is always used.)
+- [x] Test dataset and ontology deleted on Continue (best effort; leftovers stay registered for workspace deletion)
 
 ### Part 6 — Notion and back office
 - [ ] Notion OAuth (public integration; you create it) with the internal token as the local fallback
@@ -324,3 +324,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 part 4b: designer chat agent editing the ontology only through checked edit functions, undo history, chat kept in the draft. Shared `withRetries` for agent runs. |
 | 2026-12-03 | Phase 2 part 4c: ontology compiled for Cognee (graphModel JSON Schema + Turtle) on Continue; diagram light canvas for dark mode. |
 | 2026-12-03 | Phase 2 part 5: Preview the brain (two test brains, side-by-side answers, owner's choice, cleanup). Cognee Cloud refuses custom graph models, so the compiled form is now ontology file + extraction prompt (checked live on one document). |
+| 2026-12-03 | Preview simplified to one test brain built with the owner's map; the default brain, comparison and choice are removed. |

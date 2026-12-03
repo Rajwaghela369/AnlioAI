@@ -19,28 +19,32 @@ import type { EntityType, Ontology } from '@/lib/ontology/schema';
 import { readOnlyUrlFor, withReadOnlyClient } from '@/lib/supabase/client';
 import { registerResource } from '@/lib/workspace/service';
 import { getOntologyDraft } from './ontology-step';
-import type { BrainStatus, PreviewBrainView, PreviewDraft, PreviewVariant } from './preview-types';
+import type { BrainStage, PreviewBrainView, PreviewDraft } from './preview-types';
 import { getOnboarding, goToStep, requireStepReached, saveDraft } from './state';
 import { stepIndex } from './steps';
 
-const VARIANTS: PreviewVariant[] = ['default', 'compiled'];
 const MAX_DOCS = 30;
 const MAX_ANSWERS = 10;
 const BUILD_LIMIT_MS = 15 * 60_000;
 /** A build older than this was cut off (e.g. a server restart) and counts as failed. */
 const STALE_MS = 25 * 60_000;
 
-export const previewDataset = (workspaceId: string, variant: PreviewVariant) =>
-  `preview-${workspaceId}-${variant}`;
+const previewDataset = (workspaceId: string) => `preview-${workspaceId}`;
 const previewOntologyKey = (workspaceId: string) => `anlio-${workspaceId}-preview`;
 
 export async function getPreviewDraft(workspaceId: string): Promise<PreviewDraft | null> {
   const { drafts } = await getOnboarding(workspaceId);
   const draft = drafts.preview as PreviewDraft | undefined;
-  if (!draft?.status || !draft.brains) return null;
+  // Drafts from the earlier two-brain preview have no `stage`; they start fresh.
+  if (!draft?.status || !draft.stage) return null;
   const stale = Date.now() - Date.parse(draft.startedAt) > STALE_MS;
   if (draft.status === 'building' && stale) {
-    return { ...draft, status: 'failed', error: 'The build was interrupted. Please try again.' };
+    return {
+      ...draft,
+      status: 'failed',
+      stage: 'failed',
+      error: 'The build was interrupted. Please try again.',
+    };
   }
   return { ...draft, answers: draft.answers ?? [], examples: draft.examples ?? [] };
 }
@@ -51,7 +55,7 @@ export async function getPreviewBrainView(workspaceId: string): Promise<PreviewB
 
 /**
  * Checks everything and saves a "building" draft. The returned `run` does the slow part
- * (sample → two test brains in Cognee) and is meant to run after the response is sent.
+ * (sample → one test brain built with the owner's map) and runs after the response is sent.
  */
 export async function startPreviewBuild(
   workspaceId: string,
@@ -68,9 +72,9 @@ export async function startPreviewBuild(
 
   const draft: PreviewDraft = {
     status: 'building',
+    stage: 'pending',
     startedAt: new Date().toISOString(),
     records: 0,
-    brains: { default: 'pending', compiled: 'pending' },
     examples: [],
     answers: [],
   };
@@ -81,17 +85,10 @@ export async function startPreviewBuild(
 
 async function runBuild(workspaceId: string, ontology: Ontology, compiled: CompiledOntology) {
   const started = Date.now();
-  // Both brains report progress at once; updates run one after another so none is lost.
-  let chain: Promise<unknown> = Promise.resolve();
-  const update = (change: (d: PreviewDraft) => PreviewDraft) => {
-    chain = chain.then(async () => {
-      const current = await getPreviewDraft(workspaceId);
-      if (current) await saveDraft(workspaceId, 'preview', change(current));
-    });
-    return chain;
+  const update = async (change: Partial<PreviewDraft>) => {
+    const current = await getPreviewDraft(workspaceId);
+    if (current) await saveDraft(workspaceId, 'preview', { ...current, ...change });
   };
-  const setBrain = (variant: PreviewVariant, status: BrainStatus) =>
-    update((d) => ({ ...d, brains: { ...d.brains, [variant]: status } }));
 
   try {
     const sample = await readPreviewSample(workspaceId, ontology);
@@ -99,19 +96,10 @@ async function runBuild(workspaceId: string, ontology: Ontology, compiled: Compi
     if (docs.length === 0) {
       throw new HttpError(422, 'We found no records to preview. Check that your tables have data.');
     }
-    await update((d) => ({
-      ...d,
-      records: docs.length,
-      examples: exampleQuestions(ontology, sample),
-    }));
+    await update({ records: docs.length, examples: exampleQuestions(ontology, sample) });
+    await buildBrain(workspaceId, docs, compiled, (stage) => update({ stage }));
 
-    const results = await Promise.allSettled(
-      VARIANTS.map((variant) => buildVariant(workspaceId, variant, docs, compiled, setBrain)),
-    );
-    const failed = results.filter((r) => r.status === 'rejected');
-    if (failed.length > 0) throw (failed[0] as PromiseRejectedResult).reason;
-
-    await update((d) => ({ ...d, status: 'ready', finishedAt: new Date().toISOString() }));
+    await update({ status: 'ready', stage: 'ready', finishedAt: new Date().toISOString() });
     logger.info('preview.build_finished', {
       workspace_id: workspaceId,
       ms: Date.now() - started,
@@ -124,12 +112,12 @@ async function runBuild(workspaceId: string, ontology: Ontology, compiled: Compi
       error: (error as Error).name,
       status: (error as { status?: number }).status,
     });
-    await update((d) => ({
-      ...d,
+    await update({
       status: 'failed',
+      stage: 'failed',
       finishedAt: new Date().toISOString(),
       error: toPlainMessage(error),
-    })).catch((saveError) =>
+    }).catch((saveError) =>
       logger.error('preview.status_save_failed', {
         workspace_id: workspaceId,
         error: (saveError as Error).name,
@@ -157,131 +145,75 @@ async function readPreviewSample(workspaceId: string, ontology: Ontology) {
   }
 }
 
-async function buildVariant(
+/** One test brain: the sample, the owner's ontology file and the map's extraction prompt. */
+async function buildBrain(
   workspaceId: string,
-  variant: PreviewVariant,
   docs: MemoryDocument[],
   compiled: CompiledOntology,
-  setBrain: (variant: PreviewVariant, status: BrainStatus) => Promise<unknown>,
+  setStage: (stage: BrainStage) => Promise<void>,
 ) {
-  const dataset = previewDataset(workspaceId, variant);
-  try {
-    await setBrain(variant, 'adding');
-    // A rebuild starts from an empty test brain.
-    await deleteDatasetByName(dataset);
-    await registerResource(workspaceId, 'cognee_dataset', dataset);
-    await addTexts({ dataset, texts: docs.map((d) => d.text) });
+  const dataset = previewDataset(workspaceId);
+  const key = previewOntologyKey(workspaceId);
 
-    let ontologyKeys: string[] | undefined;
-    if (variant === 'compiled') {
-      const key = previewOntologyKey(workspaceId);
-      await deleteOntology(key);
-      await registerResource(workspaceId, 'cognee_ontology', key);
-      await uploadOntology({
-        key,
-        turtle: compiled.ontologyTurtle,
-        description: 'Onboarding preview',
-      });
-      ontologyKeys = [key];
-    }
+  await setStage('adding');
+  // A rebuild starts from an empty test brain.
+  await deleteDatasetByName(dataset);
+  await registerResource(workspaceId, 'cognee_dataset', dataset);
+  await addTexts({ dataset, texts: docs.map((d) => d.text) });
 
-    await setBrain(variant, 'building');
-    const { datasetId } = await cognify({
-      dataset,
-      customPrompt: variant === 'compiled' ? compiled.extractionPrompt : undefined,
-      ontologyKeys,
-    });
-    await waitForCognify(datasetId, { timeoutMs: BUILD_LIMIT_MS, intervalMs: 5_000 });
-    await setBrain(variant, 'ready');
-  } catch (error) {
-    logger.error('preview.brain_failed', {
-      workspace_id: workspaceId,
-      variant,
-      error: (error as Error).name,
-      status: (error as { status?: number }).status,
-    });
-    await setBrain(variant, 'failed');
-    throw error;
-  }
+  await deleteOntology(key);
+  await registerResource(workspaceId, 'cognee_ontology', key);
+  await uploadOntology({ key, turtle: compiled.ontologyTurtle, description: 'Onboarding preview' });
+
+  await setStage('building');
+  const { datasetId } = await cognify({
+    dataset,
+    ontologyKeys: [key],
+    customPrompt: compiled.extractionPrompt,
+  });
+  await waitForCognify(datasetId, { timeoutMs: BUILD_LIMIT_MS, intervalMs: 5_000 });
 }
 
-/** Asks both test brains the same question. */
+/** Asks the test brain a question. */
 export async function askPreview(workspaceId: string, question: string): Promise<PreviewDraft> {
   await requireStepReached(workspaceId, 'preview_brain');
   const draft = await getPreviewDraft(workspaceId);
   if (draft?.status !== 'ready') throw new HttpError(409, 'Build the preview brain first.');
 
   const started = Date.now();
-  const [defaultAnswer, compiledAnswer] = await Promise.all(
-    VARIANTS.map(async (variant) => {
-      try {
-        const result = await recall({
-          dataset: previewDataset(workspaceId, variant),
-          query: question,
-        });
-        return recallText(result).trim() || 'No answer.';
-      } catch (error) {
-        logger.error('preview.ask_failed', {
-          workspace_id: workspaceId,
-          variant,
-          error: (error as Error).name,
-          status: (error as { status?: number }).status,
-        });
-        throw new HttpError(502, 'The brain did not answer just now. Please try again.');
-      }
-    }),
-  );
+  let answer: string;
+  try {
+    const result = await recall({ dataset: previewDataset(workspaceId), query: question });
+    answer = recallText(result).trim() || 'No answer.';
+  } catch (error) {
+    logger.error('preview.ask_failed', {
+      workspace_id: workspaceId,
+      error: (error as Error).name,
+      status: (error as { status?: number }).status,
+    });
+    throw new HttpError(502, 'The brain did not answer just now. Please try again.');
+  }
 
   const next: PreviewDraft = {
     ...draft,
-    answers: [
-      ...draft.answers,
-      {
-        question,
-        default: defaultAnswer!,
-        compiled: compiledAnswer!,
-        at: new Date().toISOString(),
-      },
-    ].slice(-MAX_ANSWERS),
+    answers: [...draft.answers, { question, answer, at: new Date().toISOString() }].slice(
+      -MAX_ANSWERS,
+    ),
   };
   await saveDraft(workspaceId, 'preview', next);
   logger.info('preview.asked', {
     workspace_id: workspaceId,
     ms: Date.now() - started,
-    default_chars: defaultAnswer!.length,
-    compiled_chars: compiledAnswer!.length,
+    answer_chars: answer.length,
   });
   return next;
 }
 
-/** Saves the owner's verdict; the real brain will be built the same way. */
-export async function choosePreview(
-  workspaceId: string,
-  choice: PreviewVariant,
-): Promise<PreviewDraft> {
-  await requireStepReached(workspaceId, 'preview_brain');
-  const draft = await getPreviewDraft(workspaceId);
-  if (draft?.status !== 'ready' || draft.answers.length === 0) {
-    throw new HttpError(409, 'Ask at least one question first.');
-  }
-  const ontologyDraft = await getOntologyDraft(workspaceId);
-  if (!ontologyDraft) throw new HttpError(409, 'Design the ontology first.');
-
-  const next = { ...draft, choice };
-  await saveDraft(workspaceId, 'preview', next);
-  await saveDraft(workspaceId, 'ontology', {
-    ...ontologyDraft,
-    useCompiledInBrain: choice === 'compiled',
-  });
-  logger.info('preview.chosen', { workspace_id: workspaceId, choice });
-  return next;
-}
-
-/** Deletes the test brains (best effort) and moves on. */
+/** Deletes the test brain (best effort) and moves on. */
 export async function confirmPreview(workspaceId: string): Promise<{ next: string }> {
   const step = await requireStepReached(workspaceId, 'preview_brain');
   const draft = await getPreviewDraft(workspaceId);
-  if (!draft?.choice) throw new HttpError(409, 'Pick which brain answered better first.');
+  if (draft?.status !== 'ready') throw new HttpError(409, 'Build the preview brain first.');
 
   await cleanupPreview(workspaceId);
   if (stepIndex(step) < stepIndex('connect_notion')) await goToStep(workspaceId, 'connect_notion');
@@ -291,10 +223,7 @@ export async function confirmPreview(workspaceId: string): Promise<{ next: strin
 /** Leftovers stay registered, so workspace deletion still removes them. */
 async function cleanupPreview(workspaceId: string) {
   const targets = [
-    ...VARIANTS.map((v) => ({
-      kind: 'cognee_dataset' as const,
-      ref: previewDataset(workspaceId, v),
-    })),
+    { kind: 'cognee_dataset' as const, ref: previewDataset(workspaceId) },
     { kind: 'cognee_ontology' as const, ref: previewOntologyKey(workspaceId) },
   ];
   for (const target of targets) {
@@ -313,7 +242,7 @@ async function cleanupPreview(workspaceId: string) {
   logger.info('preview.cleaned_up', { workspace_id: workspaceId });
 }
 
-/** Questions about records that are really in the sample, so both brains can answer. */
+/** Questions about records that are really in the sample, so the brain can answer them. */
 export function exampleQuestions(ontology: Ontology, sample: RecordsByType): string[] {
   const label = (type: EntityType) =>
     type.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();

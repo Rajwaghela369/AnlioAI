@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–4 built.
-Next: part 5 (Preview the brain): upload the ontology, cognify ~20 records with and without the compiled model, compare answers.
+**Now:** Phase 2 parts 0–5 built; Raj is trying the preview.
+Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -199,12 +199,12 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Designer agent (4b) with tools only (`ontology/edit.ts` + `designer-agent.ts`): rename/add/remove type, role, description, add/remove/rename field, privacy, add/remove/rename link, business; refused edits come back as "Not done"; step-1 sensitive flags cannot be lowered
 - [x] Chat screen + live React Flow diagram; undo (20 versions; recreate is undoable too)
 - [x] Validation errors shown in plain words; limit ≤ 15 types; step-1 sensitive flags must stay sensitive
-- [x] Compile for Cognee (4c, `ontology/compile-cognee.ts`): graphModel as a Pydantic JSON Schema (one class per type, links as edge fields, only normal fields) and the map as OWL/Turtle; made on Continue, `useCompiledInBrain` stays null until the preview decides; `npm run ontology:compile -- <workspaceId>` writes both to `.tmp/cognee/` (checked with rdflib and datamodel-codegen)
+- [x] Compile for Cognee (4c, `ontology/compile-cognee.ts`): the map as OWL/Turtle (uploaded with `POST /api/v1/ontologies`) plus an extraction prompt naming our types and links; Cognee Cloud refuses custom `graphModel` schemas (400 "not supported by Cloud"), so none is sent. Only normal fields go in. `npm run ontology:compile -- <workspaceId>` writes both to `.tmp/cognee/`
 
 ### Part 5 — Preview the brain
-- [ ] ~20 records into a temporary dataset (registered as a resource)
-- [ ] "Ask your brain" box; compare default extraction vs. compiled ontology once
-- [ ] Temporary dataset deleted when leaving the step
+- [x] ~25 connected sample records (3 customers, their records, what they point to; `engine/read.ts` readSample) into two temporary datasets, `default` and `compiled`, both registered as resources; the ontology file too (new resource kind `cognee_ontology`). Built after the response with `after()`; the screen polls
+- [x] "Ask your brain": one question to both, answers side by side, example questions from the sample; the owner's choice sets `useCompiledInBrain`
+- [x] Test datasets and ontology deleted on Continue (best effort; leftovers stay registered for workspace deletion)
 
 ### Part 6 — Notion and back office
 - [ ] Notion OAuth (public integration; you create it) with the internal token as the local fallback
@@ -323,3 +323,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Phase 2 part 4a: ontology first draft (database structure in code, AI names/roles only, merged and validated) and diagram. Shared `structuredAgent` runner for one-shot structured AI calls. |
 | 2026-12-02 | Phase 2 part 4b: designer chat agent editing the ontology only through checked edit functions, undo history, chat kept in the draft. Shared `withRetries` for agent runs. |
 | 2026-12-03 | Phase 2 part 4c: ontology compiled for Cognee (graphModel JSON Schema + Turtle) on Continue; diagram light canvas for dark mode. |
+| 2026-12-03 | Phase 2 part 5: Preview the brain (two test brains, side-by-side answers, owner's choice, cleanup). Cognee Cloud refuses custom graph models, so the compiled form is now ontology file + extraction prompt (checked live on one document). |

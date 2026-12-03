@@ -29,6 +29,7 @@ enum WorkspaceEndReason {
 /// Everything a workspace can create that deletion must remove.
 enum ResourceKind {
   cognee_dataset
+  cognee_ontology
   upload
   checkpoint_thread
   langfuse_session

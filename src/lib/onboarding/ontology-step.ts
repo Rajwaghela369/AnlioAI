@@ -151,6 +151,7 @@ export async function confirmOntology(workspaceId: string): Promise<{ next: stri
     classes: draft.ontology.types.length,
     links: draft.ontology.relations.length,
     turtle_chars: compiled.ontologyTurtle.length,
+    prompt_chars: compiled.extractionPrompt.length,
   });
   if (stepIndex(step) < stepIndex('preview_brain')) await goToStep(workspaceId, 'preview_brain');
   return { next: '/onboarding/preview_brain' };

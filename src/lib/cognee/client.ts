@@ -68,7 +68,11 @@ export async function addTexts(params: {
 }): Promise<{ datasetId: string; dataIds: string[] }> {
   const response = await request<{ dataset_id: string; data_ids: string[] }>('/api/v1/add_text', {
     method: 'POST',
-    body: JSON.stringify({ textData: params.texts, datasetName: params.dataset, nodeSet: params.nodeSet }),
+    body: JSON.stringify({
+      textData: params.texts,
+      datasetName: params.dataset,
+      nodeSet: params.nodeSet,
+    }),
     timeoutMs: 60_000,
   });
 
@@ -84,18 +88,24 @@ export async function addTexts(params: {
 export async function cognify(params: {
   dataset: string;
   graphModel?: Record<string, unknown>;
+  /** Keys of ontologies uploaded with uploadOntology. */
+  ontologyKeys?: string[];
   customPrompt?: string;
 }): Promise<{ datasetId: string; pipelineRunId: string }> {
-  const response = await request<Record<string, { dataset_id: string; pipeline_run_id: string }>>('/api/v1/cognify', {
-    method: 'POST',
-    body: JSON.stringify({
-      datasets: [params.dataset],
-      runInBackground: true,
-      graphModel: params.graphModel,
-      customPrompt: params.customPrompt,
-    }),
-    timeoutMs: 60_000,
-  });
+  const response = await request<Record<string, { dataset_id: string; pipeline_run_id: string }>>(
+    '/api/v1/cognify',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        datasets: [params.dataset],
+        runInBackground: true,
+        graphModel: params.graphModel,
+        ontologyKey: params.ontologyKeys,
+        customPrompt: params.customPrompt,
+      }),
+      timeoutMs: 60_000,
+    },
+  );
 
   const run = Object.values(response)[0];
   if (!run) throw new CogneeError(`Cognee returned no pipeline run for ${params.dataset}`);
@@ -121,7 +131,9 @@ export async function waitForCognify(
 
     if (detail?.status === 'DATASET_PROCESSING_COMPLETED') return;
     if (detail?.status === 'DATASET_PROCESSING_ERRORED') {
-      throw new CogneeError(`Cognee cognify errored: ${detail.reason ?? detail.error ?? 'unknown error'}`);
+      throw new CogneeError(
+        `Cognee cognify errored: ${detail.reason ?? detail.error ?? 'unknown error'}`,
+      );
     }
     if (detail) {
       logger.info('cognee.cognify_progress', {
@@ -148,11 +160,20 @@ function statusDetail(response: unknown, datasetId: string): StatusDetail | unde
   return toStatusDetail(pipelineStatus);
 }
 
-type StatusDetail = { status: string; reason?: string | null; error?: string | null; progress?: unknown };
+type StatusDetail = {
+  status: string;
+  reason?: string | null;
+  error?: string | null;
+  progress?: unknown;
+};
 
 function toStatusDetail(value: unknown): StatusDetail | undefined {
   if (typeof value === 'string') return { status: value };
-  if (value && typeof value === 'object' && typeof (value as Record<string, unknown>).status === 'string') {
+  if (
+    value &&
+    typeof value === 'object' &&
+    typeof (value as Record<string, unknown>).status === 'string'
+  ) {
     return value as StatusDetail;
   }
   return undefined;
@@ -190,6 +211,42 @@ export function recallText(result: unknown): string {
     return [];
   });
   return texts.length ? texts.join('\n') : (JSON.stringify(result) ?? '');
+}
+
+/** Uploads an RDF ontology (Turtle) under a key that cognify can reference. */
+export async function uploadOntology(params: {
+  key: string;
+  turtle: string;
+  description?: string;
+}): Promise<void> {
+  const form = new FormData();
+  form.set('ontology_key', params.key);
+  form.set(
+    'ontology_file',
+    new Blob([params.turtle], { type: 'text/turtle' }),
+    `${params.key}.ttl`,
+  );
+  if (params.description) form.set('description', params.description);
+  await request('/api/v1/ontologies', { method: 'POST', body: form, timeoutMs: 60_000 });
+}
+
+/** Uploaded ontologies, keyed by ontology key. */
+export async function listOntologies(): Promise<Record<string, unknown>> {
+  const result = await request<Record<string, unknown> | null>('/api/v1/ontologies', {
+    method: 'GET',
+    timeoutMs: 20_000,
+  });
+  return result ?? {};
+}
+
+export async function deleteOntology(key: string): Promise<'deleted' | 'absent'> {
+  // Cognee answers 400 for unknown keys, so look first.
+  if (!(key in (await listOntologies()))) return 'absent';
+  await request(`/api/v1/ontologies/${encodeURIComponent(key)}`, {
+    method: 'DELETE',
+    timeoutMs: 30_000,
+  });
+  return 'deleted';
 }
 
 export type CogneeDataset = {

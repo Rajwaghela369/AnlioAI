@@ -106,8 +106,9 @@ the agent or the brain.
 **Built from the ontology.** The engine reads the client's Supabase through the
 ontology, renders each record as a short dated document with its real IDs
 (`source`, `observedAt`, validity dates, `cust:<id>` tag, `ontology=v<n>` tag),
-and sends it to Cognee. `cognify` builds the graph using a `graphModel` (and an
-uploaded ontology file) compiled from the approved ontology.
+and sends it to Cognee. `cognify` builds the graph using an uploaded ontology file and an extraction
+prompt compiled from the approved ontology (Cognee Cloud does not accept custom
+`graphModel` schemas).
 
 **Memory areas:** organization, customers, conversations, decisions, knowledge,
 insights (as Cognee node sets).
@@ -322,7 +323,7 @@ after a refresh.
   **business pack** (tone, greeting, languages, what the agent may say).
 - Ontology Designer: automatic first draft, chat with tools, live React Flow
   diagram, explanations per suggestion, undo; validation in code, and
-  **compiled for Cognee** (`graphModel`, ontology file), kept only if the
+  **compiled for Cognee** (ontology file + extraction prompt), kept only if the
   preview answers better than default extraction.
 - Preview: ~20 records into a temporary dataset; "Ask your brain"; the dataset
   is registered and deleted afterwards.

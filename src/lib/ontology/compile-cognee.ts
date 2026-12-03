@@ -1,103 +1,39 @@
-import type { EntityType, Field, Ontology } from './schema';
+import type { Field, Ontology } from './schema';
 
 export type CompiledOntology = {
-  /** Pydantic JSON Schema for POST /api/v1/cognify `graphModel`. */
-  graphModel: Record<string, unknown>;
+  /** Cognify `customPrompt`: our types and links. (Cognee Cloud refuses custom graph models.) */
+  extractionPrompt: string;
   /** The same map as Turtle, for POST /api/v1/ontologies. */
   ontologyTurtle: string;
   compiledAt: string;
 };
 
-type JsonSchema = Record<string, unknown>;
-
-const ROOT_TITLE = 'BusinessGraph';
 const BASE_IRI = 'https://anlio.ai/ontology#';
-
-// Cognee's DataPoint already owns these names; our columns must not shadow them.
-const RESERVED = new Set([
-  'id',
-  'name',
-  'type',
-  'version',
-  'metadata',
-  'created_at',
-  'updated_at',
-  'ontology_valid',
-  'topological_rank',
-  'belongs_to_set',
-  'source_pipeline',
-  'source_node_set',
-]);
 
 /** Approved map → what Cognee needs. Only normal fields go in; personal and sensitive never do. */
 export function compileForCognee(o: Ontology): CompiledOntology {
   return {
-    graphModel: toGraphModel(o),
+    extractionPrompt: toExtractionPrompt(o),
     ontologyTurtle: toTurtle(o),
     compiledAt: new Date().toISOString(),
   };
 }
 
-function toGraphModel(o: Ontology): JsonSchema {
-  const defs = Object.fromEntries(o.types.map((t) => [t.name, toClass(t, o)]));
-  const lists = Object.fromEntries(
-    o.types.map((t) => [
-      `${snake(t.name)}_records`,
-      { type: 'array', items: { $ref: `#/$defs/${t.name}` }, default: [] },
-    ]),
-  );
-  return {
-    title: ROOT_TITLE,
-    description: `${o.business.name}: ${o.business.description}`,
-    type: 'object',
-    properties: lists,
-    $defs: defs,
-  };
-}
-
-/** One DataPoint class per type: a name, its normal fields, and one edge per outgoing link. */
-function toClass(type: EntityType, o: Ontology): JsonSchema {
-  const properties: Record<string, JsonSchema> = {
-    name: { type: 'string', description: `How this ${type.name} is referred to` },
-  };
-  for (const field of type.fields.filter((f) => f.privacy === 'normal')) {
-    properties[propertyName(field.column, properties)] = {
-      ...primitive(field),
-      description: field.description ?? field.name,
-      default: null,
-    };
-  }
-  for (const relation of o.relations.filter((r) => r.from === type.name)) {
-    properties[propertyName(relation.name, properties)] = {
-      anyOf: [{ $ref: `#/$defs/${relation.to}` }, { type: 'null' }],
-      description: relation.description ?? `${type.name} ${relation.name} ${relation.to}`,
-      default: null,
-    };
-  }
-  properties.metadata = {
-    type: 'object',
-    default: { index_fields: ['name'], identity_fields: ['name'] },
-  };
-  return {
-    title: type.name,
-    description: type.role ? `${type.description} (role: ${type.role})` : type.description,
-    type: 'object',
-    properties,
-    required: ['name'],
-  };
-}
-
-function primitive(field: Field): JsonSchema {
-  const nullable = (t: string) => ({ anyOf: [{ type: t }, { type: 'null' }] });
-  if (field.type === 'number' || field.type === 'money') return nullable('number');
-  if (field.type === 'boolean') return nullable('boolean');
-  return nullable('string');
-}
-
-function propertyName(raw: string, taken: Record<string, unknown>): string {
-  let name = RESERVED.has(raw) ? `record_${raw}` : raw;
-  while (name in taken) name = `${name}_2`;
-  return name;
+/** Pins extraction to the owner's map; names and codes only, never field values. */
+function toExtractionPrompt(o: Ontology): string {
+  const types = o.types.map((t) => {
+    const id = t.displayKey ? ` Name each one by its ${t.displayKey.replaceAll('_', ' ')}.` : '';
+    return `- ${t.name}: ${t.description}${id}`;
+  });
+  const links = o.relations.map((r) => `- ${r.from} ${r.name} ${r.to}`);
+  return [
+    `These documents are records from ${o.business.name}. ${o.business.description}`,
+    'Extract entities of these types only:',
+    ...types,
+    'Connect them only with these relationships:',
+    ...links,
+    'Use record codes (such as the codes in the documents) as entity names, and keep dates and statuses as properties.',
+  ].join('\n');
 }
 
 function toTurtle(o: Ontology): string {
@@ -152,9 +88,4 @@ function literal(text: string): string {
     .replace(/\n/g, '\\n')
     .replace(/\r/g, '');
   return `"${escaped}"`;
-}
-
-/** VisaCase → visa_case */
-function snake(name: string): string {
-  return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 }

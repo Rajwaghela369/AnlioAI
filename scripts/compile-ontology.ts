@@ -16,9 +16,9 @@ async function main() {
   const compiled = compileForCognee(draft.ontology);
   const dir = path.join(process.cwd(), '.tmp', 'cognee');
   await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, 'graph-model.json'), JSON.stringify(compiled.graphModel, null, 2));
+  await writeFile(path.join(dir, 'extraction-prompt.txt'), compiled.extractionPrompt);
   await writeFile(path.join(dir, 'ontology.ttl'), compiled.ontologyTurtle);
-  console.log(`Wrote ${dir}/graph-model.json and ontology.ttl`);
+  console.log(`Wrote ${dir}/extraction-prompt.txt and ontology.ttl`);
   console.log(`${draft.ontology.types.length} classes, ${draft.ontology.relations.length} links`);
 }
 

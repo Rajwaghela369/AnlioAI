@@ -1,4 +1,4 @@
-import { deleteDatasetByName } from '@/lib/cognee/client';
+import { deleteDatasetByName, deleteOntology } from '@/lib/cognee/client';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
 import { revokeNotionToken } from '@/lib/notion/deletion';
@@ -40,6 +40,7 @@ export type DeletionAdapters = {
   revokeNotionToken: (token: string) => Promise<void>;
   deleteUpload: (ref: string) => Promise<void>;
   deleteCogneeDataset: (name: string) => Promise<'deleted' | 'absent'>;
+  deleteCogneeOntology: (key: string) => Promise<'deleted' | 'absent'>;
   deleteCheckpointThread: (threadId: string) => Promise<void>;
   deleteLangfuseTraces: (workspaceId: string) => Promise<number>;
 };
@@ -53,6 +54,7 @@ export const defaultAdapters: DeletionAdapters = {
   revokeNotionToken,
   deleteUpload: () => notYet('An upload'),
   deleteCogneeDataset: (name) => deleteDatasetByName(name),
+  deleteCogneeOntology: (key) => deleteOntology(key),
   deleteCheckpointThread: () => notYet('A checkpoint thread'),
   deleteLangfuseTraces: (workspaceId) => deleteSessionTraces(workspaceId),
 };
@@ -118,7 +120,13 @@ export async function runDeletion(
       });
 
       steps[step] = 'failed';
-      logger.error('deletion.step_failed', { workspace_id: workspaceId, step, attempts, exhausted, error: message });
+      logger.error('deletion.step_failed', {
+        workspace_id: workspaceId,
+        step,
+        attempts,
+        exhausted,
+        error: message,
+      });
       return { workspaceId, status: 'deletion_failed', steps, failedStep: step, error: message };
     }
   }
@@ -163,11 +171,16 @@ async function runStep(
 
     case 'cognee': {
       const refs = await refsFor(workspaceId, 'cognee_dataset');
-      if (refs.length === 0) return 'skipped';
+      const ontologies = await refsFor(workspaceId, 'cognee_ontology');
+      if (refs.length === 0 && ontologies.length === 0) return 'skipped';
       let removed = 0;
       for (const ref of refs) {
         if ((await adapters.deleteCogneeDataset(ref)) === 'deleted') removed += 1;
         await clearResource(workspaceId, 'cognee_dataset', ref);
+      }
+      for (const key of ontologies) {
+        if ((await adapters.deleteCogneeOntology(key)) === 'deleted') removed += 1;
+        await clearResource(workspaceId, 'cognee_ontology', key);
       }
       return removed === 0 ? 'skipped' : 'done';
     }

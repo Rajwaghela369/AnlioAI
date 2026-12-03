@@ -5,7 +5,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { isStepId, stepIndex, type OnboardingStepId } from './steps';
 
 /** Draft sections saved between steps. */
-export type DraftKey = 'supabase' | 'brief' | 'ontology' | 'preview' | 'backOffice';
+export type DraftKey = 'supabase' | 'brief' | 'ontology' | 'brain' | 'preview' | 'backOffice';
 export type Drafts = Partial<Record<DraftKey, unknown>>;
 
 export type OnboardingSnapshot = { step: OnboardingStepId; drafts: Drafts };

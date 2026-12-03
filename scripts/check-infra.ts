@@ -15,6 +15,7 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 import { assertEuRegions, checkEuRegions, getEnv } from '../src/lib/config/env';
 import { pingDb } from '../src/lib/db/client';
 import { pingCognee } from '../src/lib/cognee/client';
+import { platformBrain } from '../src/lib/cognee/connection';
 import { withReadOnlyClient } from '../src/lib/supabase/client';
 import { pingEmbeddings, pingGemini } from '../src/lib/llm/gemini';
 import {
@@ -84,8 +85,11 @@ async function main() {
       return `${rows[0].version.split(' ').slice(0, 2).join(' ')} at ${new URL(env.DEMO_SUPABASE_ADMIN_URL).host}`;
     }),
     await check('Cognee', async () => {
-      await pingCognee();
-      return `reachable at ${new URL(env.COGNEE_BASE_URL).host} (${env.COGNEE_REGION})`;
+      const brain = platformBrain();
+      if (!brain)
+        return 'skipped: COGNEE_BASE_URL / COGNEE_API_KEY not set (each business connects its own)';
+      await pingCognee(brain);
+      return `reachable at ${new URL(brain.baseUrl).host} (${env.COGNEE_REGION})`;
     }),
     await check('Gemini', async () => {
       const { model, reply } = await pingGemini();

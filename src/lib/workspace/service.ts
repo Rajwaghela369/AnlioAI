@@ -4,11 +4,12 @@ import { decryptSecret, encryptSecret, secretAad } from '@/lib/crypto/secrets';
 import { logger } from '@/lib/logging/logger';
 import type { ResourceKind, Workspace, WorkspaceEndReason } from '@/generated/prisma/client';
 
-export type CredentialField = 'supabase_db_url' | 'notion_token';
+export type CredentialField = 'supabase_db_url' | 'notion_token' | 'cognee_connection';
 
 const CREDENTIAL_COLUMN = {
   supabase_db_url: 'supabaseDbUrlEnc',
   notion_token: 'notionTokenEnc',
+  cognee_connection: 'cogneeConnectionEnc',
 } as const satisfies Record<CredentialField, keyof Workspace>;
 
 export class WorkspaceUnavailableError extends Error {

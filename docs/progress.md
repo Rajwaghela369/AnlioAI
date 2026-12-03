@@ -201,6 +201,9 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Validation errors shown in plain words; limit ≤ 15 types; step-1 sensitive flags must stay sensitive
 - [x] Compile for Cognee (4c, `ontology/compile-cognee.ts`): the map as OWL/Turtle (uploaded with `POST /api/v1/ontologies`) plus an extraction prompt naming our types and links; Cognee Cloud refuses custom `graphModel` schemas (400 "not supported by Cloud"), so none is sent. Only normal fields go in. `npm run ontology:compile -- <workspaceId>` writes both to `.tmp/cognee/`
 
+### Part 4½ — Connect your brain
+- [x] Each business connects its own Cognee Cloud (URL + API key; `https://….cognee.ai` only). Checked by listing datasets and a tiny ontology upload/delete (no AI credits); stored encrypted (`cognee_connection`). Every Cognee call takes a connection from `brainFor(workspaceId)`; the deletion job deletes our datasets in their tenant before wiping keys. Server `COGNEE_*` vars are optional (check:infra only); `COGNEE_TENANT_ID` is gone
+
 ### Part 5 — Preview the brain
 - [x] ~25 connected sample records (3 customers, their records, what they point to; `engine/read.ts` readSample) into one temporary dataset built with the owner's map (ontology file + extraction prompt); dataset and ontology registered as resources (new kind `cognee_ontology`). Built after the response with `after()`; the screen polls
 - [x] "Ask your brain": questions to the test brain, example questions from the sample. (The default-extraction comparison was dropped on 2026-12-03: the map is always used.)
@@ -325,3 +328,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-03 | Phase 2 part 4c: ontology compiled for Cognee (graphModel JSON Schema + Turtle) on Continue; diagram light canvas for dark mode. |
 | 2026-12-03 | Phase 2 part 5: Preview the brain (two test brains, side-by-side answers, owner's choice, cleanup). Cognee Cloud refuses custom graph models, so the compiled form is now ontology file + extraction prompt (checked live on one document). |
 | 2026-12-03 | Preview simplified to one test brain built with the owner's map; the default brain, comparison and choice are removed. |
+| 2026-12-03 | Own Cognee per business: new step Connect your brain, per-workspace Cognee connection, deletion order cognee → keys. Our Cognee tenant wiped (NordHaus brain and default_dataset; NordHaus memory index cleared). |

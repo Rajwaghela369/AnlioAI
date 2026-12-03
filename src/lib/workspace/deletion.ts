@@ -1,4 +1,5 @@
-import { deleteDatasetByName, deleteOntology } from '@/lib/cognee/client';
+import { deleteDatasetByName, deleteOntology, type CogneeConnection } from '@/lib/cognee/client';
+import { brainOfWorkspace } from '@/lib/cognee/connection';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
 import { revokeNotionToken } from '@/lib/notion/deletion';
@@ -12,8 +13,9 @@ import type { PrismaClient, ResourceKind, Workspace } from '@/generated/prisma/c
 export const DELETION_STEPS = [
   'freeze',
   'revoke_notion',
-  'keys',
+  // Before `keys`: deleting the brain's data needs the business's Cognee key.
   'cognee',
+  'keys',
   'uploads',
   'checkpoints',
   'langfuse',
@@ -39,8 +41,8 @@ export function retryDueAfterMs(attempts: number): number {
 export type DeletionAdapters = {
   revokeNotionToken: (token: string) => Promise<void>;
   deleteUpload: (ref: string) => Promise<void>;
-  deleteCogneeDataset: (name: string) => Promise<'deleted' | 'absent'>;
-  deleteCogneeOntology: (key: string) => Promise<'deleted' | 'absent'>;
+  deleteCogneeDataset: (brain: CogneeConnection, name: string) => Promise<'deleted' | 'absent'>;
+  deleteCogneeOntology: (brain: CogneeConnection, key: string) => Promise<'deleted' | 'absent'>;
   deleteCheckpointThread: (threadId: string) => Promise<void>;
   deleteLangfuseTraces: (workspaceId: string) => Promise<number>;
 };
@@ -53,8 +55,8 @@ function notYet(what: string): never {
 export const defaultAdapters: DeletionAdapters = {
   revokeNotionToken,
   deleteUpload: () => notYet('An upload'),
-  deleteCogneeDataset: (name) => deleteDatasetByName(name),
-  deleteCogneeOntology: (key) => deleteOntology(key),
+  deleteCogneeDataset: (brain, name) => deleteDatasetByName(brain, name),
+  deleteCogneeOntology: (brain, key) => deleteOntology(brain, key),
   deleteCheckpointThread: () => notYet('A checkpoint thread'),
   deleteLangfuseTraces: (workspaceId) => deleteSessionTraces(workspaceId),
 };
@@ -161,10 +163,11 @@ async function runStep(
     }
 
     case 'keys': {
-      if (!workspace.supabaseDbUrlEnc && !workspace.notionTokenEnc) return 'skipped';
+      const stored = workspace.supabaseDbUrlEnc || workspace.notionTokenEnc;
+      if (!stored && !workspace.cogneeConnectionEnc) return 'skipped';
       await db.workspace.update({
         where: { id: workspaceId },
-        data: { supabaseDbUrlEnc: null, notionTokenEnc: null },
+        data: { supabaseDbUrlEnc: null, notionTokenEnc: null, cogneeConnectionEnc: null },
       });
       return 'done';
     }
@@ -173,13 +176,15 @@ async function runStep(
       const refs = await refsFor(workspaceId, 'cognee_dataset');
       const ontologies = await refsFor(workspaceId, 'cognee_ontology');
       if (refs.length === 0 && ontologies.length === 0) return 'skipped';
+      const brain = brainOfWorkspace(workspace);
+      if (!brain) throw new Error('Cognee data is registered but no Cognee connection is stored');
       let removed = 0;
       for (const ref of refs) {
-        if ((await adapters.deleteCogneeDataset(ref)) === 'deleted') removed += 1;
+        if ((await adapters.deleteCogneeDataset(brain, ref)) === 'deleted') removed += 1;
         await clearResource(workspaceId, 'cognee_dataset', ref);
       }
       for (const key of ontologies) {
-        if ((await adapters.deleteCogneeOntology(key)) === 'deleted') removed += 1;
+        if ((await adapters.deleteCogneeOntology(brain, key)) === 'deleted') removed += 1;
         await clearResource(workspaceId, 'cognee_ontology', key);
       }
       return removed === 0 ? 'skipped' : 'done';

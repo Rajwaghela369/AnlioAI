@@ -1,4 +1,5 @@
 import { addTexts, cognify, waitForCognify } from '@/lib/cognee/client';
+import { brainFor } from '@/lib/cognee/connection';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
 import { ontologySchema, type Ontology } from '@/lib/ontology/schema';
@@ -26,13 +27,17 @@ export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
   await requireUsableWorkspace(workspaceId);
   const ontology = await latestOntology(workspaceId);
   const dataset = datasetNameFor(workspaceId);
+  const brain = await brainFor(workspaceId);
 
   const url = await readOnlyUrlFor(workspaceId);
   const records = await withReadOnlyClient(url, (client) => readRecords(client, ontology));
   const docs = renderDocuments(ontology, records);
 
   const known = new Map(
-    (await getDb().memoryRecord.findMany({ where: { workspaceId } })).map((r) => [r.recordKey, r.contentHash]),
+    (await getDb().memoryRecord.findMany({ where: { workspaceId } })).map((r) => [
+      r.recordKey,
+      r.contentHash,
+    ]),
   );
   const pending = docs.filter((d) => known.get(d.recordKey) !== d.hash);
 
@@ -41,7 +46,7 @@ export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
   for (const group of groupByNodeSet(pending)) {
     for (let i = 0; i < group.length; i += BATCH) {
       const batch = group.slice(i, i + BATCH);
-      const { dataIds } = await addTexts({
+      const { dataIds } = await addTexts(brain, {
         dataset,
         texts: batch.map((d) => d.text),
         nodeSet: batch[0].nodeSet,
@@ -50,15 +55,20 @@ export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
     }
   }
 
-  const result = { documents: docs.length, added: pending.length, unchanged: docs.length - pending.length };
+  const result = {
+    documents: docs.length,
+    added: pending.length,
+    unchanged: docs.length - pending.length,
+  };
   logger.info('engine.synced', { workspace_id: workspaceId, ...result });
   return result;
 }
 
 /** Builds the graph over what was added. Long running. */
 export async function buildBrain(workspaceId: string): Promise<void> {
-  const { datasetId } = await cognify({ dataset: datasetNameFor(workspaceId) });
-  await waitForCognify(datasetId);
+  const brain = await brainFor(workspaceId);
+  const { datasetId } = await cognify(brain, { dataset: datasetNameFor(workspaceId) });
+  await waitForCognify(brain, datasetId);
   logger.info('engine.brain_built', { workspace_id: workspaceId });
 }
 
@@ -82,8 +92,19 @@ async function saveIndex(
     docs.map((doc, i) =>
       getDb().memoryRecord.upsert({
         where: { workspaceId_recordKey: { workspaceId, recordKey: doc.recordKey } },
-        create: { workspaceId, recordKey: doc.recordKey, cogneeDataId: dataIds[i], contentHash: doc.hash, ontologyVersion },
-        update: { cogneeDataId: dataIds[i], contentHash: doc.hash, ontologyVersion, syncedAt: new Date() },
+        create: {
+          workspaceId,
+          recordKey: doc.recordKey,
+          cogneeDataId: dataIds[i],
+          contentHash: doc.hash,
+          ontologyVersion,
+        },
+        update: {
+          cogneeDataId: dataIds[i],
+          contentHash: doc.hash,
+          ontologyVersion,
+          syncedAt: new Date(),
+        },
       }),
     ),
   );

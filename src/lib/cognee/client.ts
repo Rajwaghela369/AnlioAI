@@ -1,7 +1,9 @@
-import { getEnv } from '@/lib/config/env';
 import { logger } from '@/lib/logging/logger';
 
-/** Thin HTTP client for Cognee Cloud. */
+/** Thin HTTP client for Cognee Cloud. Every call names the brain it talks to. */
+
+/** One Cognee Cloud tenant: its URL and an API key. Never log `apiKey`. */
+export type CogneeConnection = { baseUrl: string; apiKey: string };
 
 export class CogneeError extends Error {
   constructor(
@@ -14,21 +16,20 @@ export class CogneeError extends Error {
 }
 
 async function request<T>(
+  conn: CogneeConnection,
   path: string,
   init: RequestInit & { timeoutMs?: number } = {},
 ): Promise<T> {
-  const env = getEnv();
   const { timeoutMs = 30_000, ...rest } = init;
 
   const headers = new Headers(rest.headers);
   headers.set('accept', 'application/json');
-  headers.set('X-Api-Key', env.COGNEE_API_KEY);
-  headers.set('X-Tenant-Id', env.COGNEE_TENANT_ID);
+  headers.set('X-Api-Key', conn.apiKey);
   if (rest.body && !(rest.body instanceof FormData)) {
     headers.set('content-type', 'application/json');
   }
 
-  const url = new URL(path, env.COGNEE_BASE_URL).toString();
+  const url = new URL(path, conn.baseUrl).toString();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -56,25 +57,34 @@ async function request<T>(
 }
 
 /** Check Cognee liveness and credentials. */
-export async function pingCognee(): Promise<{ reachable: true; health: unknown }> {
-  const health = await request<unknown>('/health', { method: 'GET', timeoutMs: 15_000 });
+export async function pingCognee(
+  conn: CogneeConnection,
+): Promise<{ reachable: true; health: unknown }> {
+  const health = await request<unknown>(conn, '/health', { method: 'GET', timeoutMs: 15_000 });
   return { reachable: true, health };
 }
 
-export async function addTexts(params: {
-  dataset: string;
-  texts: string[];
-  nodeSet?: string[];
-}): Promise<{ datasetId: string; dataIds: string[] }> {
-  const response = await request<{ dataset_id: string; data_ids: string[] }>('/api/v1/add_text', {
-    method: 'POST',
-    body: JSON.stringify({
-      textData: params.texts,
-      datasetName: params.dataset,
-      nodeSet: params.nodeSet,
-    }),
-    timeoutMs: 60_000,
-  });
+export async function addTexts(
+  conn: CogneeConnection,
+  params: {
+    dataset: string;
+    texts: string[];
+    nodeSet?: string[];
+  },
+): Promise<{ datasetId: string; dataIds: string[] }> {
+  const response = await request<{ dataset_id: string; data_ids: string[] }>(
+    conn,
+    '/api/v1/add_text',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        textData: params.texts,
+        datasetName: params.dataset,
+        nodeSet: params.nodeSet,
+      }),
+      timeoutMs: 60_000,
+    },
+  );
 
   if (response.data_ids.length !== params.texts.length) {
     throw new CogneeError(
@@ -85,14 +95,18 @@ export async function addTexts(params: {
   return { datasetId: response.dataset_id, dataIds: response.data_ids };
 }
 
-export async function cognify(params: {
-  dataset: string;
-  graphModel?: Record<string, unknown>;
-  /** Keys of ontologies uploaded with uploadOntology. */
-  ontologyKeys?: string[];
-  customPrompt?: string;
-}): Promise<{ datasetId: string; pipelineRunId: string }> {
+export async function cognify(
+  conn: CogneeConnection,
+  params: {
+    dataset: string;
+    graphModel?: Record<string, unknown>;
+    /** Keys of ontologies uploaded with uploadOntology. */
+    ontologyKeys?: string[];
+    customPrompt?: string;
+  },
+): Promise<{ datasetId: string; pipelineRunId: string }> {
   const response = await request<Record<string, { dataset_id: string; pipeline_run_id: string }>>(
+    conn,
     '/api/v1/cognify',
     {
       method: 'POST',
@@ -113,6 +127,7 @@ export async function cognify(params: {
 }
 
 export async function waitForCognify(
+  conn: CogneeConnection,
   datasetId: string,
   options: { timeoutMs?: number; intervalMs?: number } = {},
 ): Promise<void> {
@@ -123,7 +138,7 @@ export async function waitForCognify(
   while (Date.now() - startedAt <= timeoutMs) {
     // No pipeline filter: the answer is then { [datasetId]: status }.
     const query = new URLSearchParams({ dataset: datasetId });
-    const response = await request<unknown>(`/api/v1/datasets/status?${query}`, {
+    const response = await request<unknown>(conn, `/api/v1/datasets/status?${query}`, {
       method: 'GET',
       timeoutMs: 60_000,
     });
@@ -179,14 +194,17 @@ function toStatusDetail(value: unknown): StatusDetail | undefined {
   return undefined;
 }
 
-export async function recall(params: {
-  dataset: string;
-  query: string;
-  nodeName?: string[];
-  searchType?: string;
-  topK?: number;
-}): Promise<unknown> {
-  return request('/api/v1/recall', {
+export async function recall(
+  conn: CogneeConnection,
+  params: {
+    dataset: string;
+    query: string;
+    nodeName?: string[];
+    searchType?: string;
+    topK?: number;
+  },
+): Promise<unknown> {
+  return request(conn, '/api/v1/recall', {
     method: 'POST',
     body: JSON.stringify({
       query: params.query,
@@ -214,11 +232,14 @@ export function recallText(result: unknown): string {
 }
 
 /** Uploads an RDF ontology (Turtle) under a key that cognify can reference. */
-export async function uploadOntology(params: {
-  key: string;
-  turtle: string;
-  description?: string;
-}): Promise<void> {
+export async function uploadOntology(
+  conn: CogneeConnection,
+  params: {
+    key: string;
+    turtle: string;
+    description?: string;
+  },
+): Promise<void> {
   const form = new FormData();
   form.set('ontology_key', params.key);
   form.set(
@@ -227,22 +248,25 @@ export async function uploadOntology(params: {
     `${params.key}.ttl`,
   );
   if (params.description) form.set('description', params.description);
-  await request('/api/v1/ontologies', { method: 'POST', body: form, timeoutMs: 60_000 });
+  await request(conn, '/api/v1/ontologies', { method: 'POST', body: form, timeoutMs: 60_000 });
 }
 
 /** Uploaded ontologies, keyed by ontology key. */
-export async function listOntologies(): Promise<Record<string, unknown>> {
-  const result = await request<Record<string, unknown> | null>('/api/v1/ontologies', {
+export async function listOntologies(conn: CogneeConnection): Promise<Record<string, unknown>> {
+  const result = await request<Record<string, unknown> | null>(conn, '/api/v1/ontologies', {
     method: 'GET',
     timeoutMs: 20_000,
   });
   return result ?? {};
 }
 
-export async function deleteOntology(key: string): Promise<'deleted' | 'absent'> {
+export async function deleteOntology(
+  conn: CogneeConnection,
+  key: string,
+): Promise<'deleted' | 'absent'> {
   // Cognee answers 400 for unknown keys, so look first.
-  if (!(key in (await listOntologies()))) return 'absent';
-  await request(`/api/v1/ontologies/${encodeURIComponent(key)}`, {
+  if (!(key in (await listOntologies(conn)))) return 'absent';
+  await request(conn, `/api/v1/ontologies/${encodeURIComponent(key)}`, {
     method: 'DELETE',
     timeoutMs: 30_000,
   });
@@ -258,25 +282,31 @@ export type CogneeDataset = {
 };
 
 /** List datasets in the tenant. */
-export async function listDatasets(): Promise<CogneeDataset[]> {
-  return request<CogneeDataset[]>('/api/v1/datasets/', { method: 'GET', timeoutMs: 20_000 });
+export async function listDatasets(conn: CogneeConnection): Promise<CogneeDataset[]> {
+  return request<CogneeDataset[]>(conn, '/api/v1/datasets/', { method: 'GET', timeoutMs: 20_000 });
 }
 
-export async function findDataset(name: string): Promise<CogneeDataset | undefined> {
-  return (await listDatasets()).find((d) => d.name === name);
+export async function findDataset(
+  conn: CogneeConnection,
+  name: string,
+): Promise<CogneeDataset | undefined> {
+  return (await listDatasets(conn)).find((d) => d.name === name);
 }
 
 /** Delete a dataset by name after resolving its UUID. */
-export async function deleteDatasetByName(name: string): Promise<'deleted' | 'absent'> {
-  const dataset = await findDataset(name);
+export async function deleteDatasetByName(
+  conn: CogneeConnection,
+  name: string,
+): Promise<'deleted' | 'absent'> {
+  const dataset = await findDataset(conn, name);
   if (!dataset) return 'absent';
 
-  await request(`/api/v1/datasets/${encodeURIComponent(dataset.id)}`, {
+  await request(conn, `/api/v1/datasets/${encodeURIComponent(dataset.id)}`, {
     method: 'DELETE',
     timeoutMs: 60_000,
   });
 
-  if (await findDataset(name)) {
+  if (await findDataset(conn, name)) {
     throw new CogneeError(`Dataset "${name}" still present after delete`);
   }
 

@@ -13,7 +13,6 @@ function env(overrides: Partial<Env> = {}): Env {
     NOTION_TOKEN: undefined,
     COGNEE_BASE_URL: 'https://tenant-abc123.aws.cognee.ai',
     COGNEE_API_KEY: 'cognee-test-key',
-    COGNEE_TENANT_ID: 'tenant-abc123',
     COGNEE_REGION: 'eu',
     OPENAI_API_KEY: 'test-key',
     OPENAI_MODEL: 'gpt-5.4-mini',

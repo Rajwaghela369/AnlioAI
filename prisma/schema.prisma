@@ -66,6 +66,8 @@ model Workspace {
   /// AES-256-GCM, bound to the workspace ID and field (src/lib/crypto/secrets.ts).
   supabaseDbUrlEnc Bytes? @map("supabase_db_url_enc")
   notionTokenEnc   Bytes? @map("notion_token_enc")
+  /// The business's own Cognee Cloud: JSON { baseUrl, apiKey }.
+  cogneeConnectionEnc Bytes? @map("cognee_connection_enc")
 
   resources     WorkspaceResource[]
   deletionSteps DeletionStep[]

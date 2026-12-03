@@ -3,6 +3,7 @@ export const ONBOARDING_STEPS = [
   { id: 'connect_supabase', label: 'Connect Supabase' },
   { id: 'describe_business', label: 'Describe your business' },
   { id: 'design_ontology', label: 'Design the ontology' },
+  { id: 'connect_brain', label: 'Connect your brain' },
   { id: 'preview_brain', label: 'Preview the brain' },
   { id: 'connect_notion', label: 'Connect Notion' },
   { id: 'review', label: 'Review and approve' },

@@ -9,7 +9,9 @@ import {
   recallText,
   uploadOntology,
   waitForCognify,
+  type CogneeConnection,
 } from '@/lib/cognee/client';
+import { brainFor } from '@/lib/cognee/connection';
 import { getDb } from '@/lib/db/client';
 import { readSample, type RecordsByType } from '@/lib/engine/read';
 import { renderDocuments, type MemoryDocument } from '@/lib/engine/render';
@@ -67,6 +69,7 @@ export async function startPreviewBuild(
   }
   const ontologyDraft = await getOntologyDraft(workspaceId);
   if (!ontologyDraft) throw new HttpError(409, 'Design the ontology first.');
+  const brain = await brainFor(workspaceId);
   // Compiled fresh, so an older saved form never reaches Cognee.
   const compiled = compileForCognee(ontologyDraft.ontology);
 
@@ -80,10 +83,15 @@ export async function startPreviewBuild(
   };
   await saveDraft(workspaceId, 'preview', draft);
   logger.info('preview.build_started', { workspace_id: workspaceId });
-  return { draft, run: () => runBuild(workspaceId, ontologyDraft.ontology, compiled) };
+  return { draft, run: () => runBuild(workspaceId, brain, ontologyDraft.ontology, compiled) };
 }
 
-async function runBuild(workspaceId: string, ontology: Ontology, compiled: CompiledOntology) {
+async function runBuild(
+  workspaceId: string,
+  brain: CogneeConnection,
+  ontology: Ontology,
+  compiled: CompiledOntology,
+) {
   const started = Date.now();
   const update = async (change: Partial<PreviewDraft>) => {
     const current = await getPreviewDraft(workspaceId);
@@ -97,7 +105,7 @@ async function runBuild(workspaceId: string, ontology: Ontology, compiled: Compi
       throw new HttpError(422, 'We found no records to preview. Check that your tables have data.');
     }
     await update({ records: docs.length, examples: exampleQuestions(ontology, sample) });
-    await buildBrain(workspaceId, docs, compiled, (stage) => update({ stage }));
+    await buildBrain(workspaceId, brain, docs, compiled, (stage) => update({ stage }));
 
     await update({ status: 'ready', stage: 'ready', finishedAt: new Date().toISOString() });
     logger.info('preview.build_finished', {
@@ -148,6 +156,7 @@ async function readPreviewSample(workspaceId: string, ontology: Ontology) {
 /** One test brain: the sample, the owner's ontology file and the map's extraction prompt. */
 async function buildBrain(
   workspaceId: string,
+  brain: CogneeConnection,
   docs: MemoryDocument[],
   compiled: CompiledOntology,
   setStage: (stage: BrainStage) => Promise<void>,
@@ -157,21 +166,25 @@ async function buildBrain(
 
   await setStage('adding');
   // A rebuild starts from an empty test brain.
-  await deleteDatasetByName(dataset);
+  await deleteDatasetByName(brain, dataset);
   await registerResource(workspaceId, 'cognee_dataset', dataset);
-  await addTexts({ dataset, texts: docs.map((d) => d.text) });
+  await addTexts(brain, { dataset, texts: docs.map((d) => d.text) });
 
-  await deleteOntology(key);
+  await deleteOntology(brain, key);
   await registerResource(workspaceId, 'cognee_ontology', key);
-  await uploadOntology({ key, turtle: compiled.ontologyTurtle, description: 'Onboarding preview' });
+  await uploadOntology(brain, {
+    key,
+    turtle: compiled.ontologyTurtle,
+    description: 'Onboarding preview',
+  });
 
   await setStage('building');
-  const { datasetId } = await cognify({
+  const { datasetId } = await cognify(brain, {
     dataset,
     ontologyKeys: [key],
     customPrompt: compiled.extractionPrompt,
   });
-  await waitForCognify(datasetId, { timeoutMs: BUILD_LIMIT_MS, intervalMs: 5_000 });
+  await waitForCognify(brain, datasetId, { timeoutMs: BUILD_LIMIT_MS, intervalMs: 5_000 });
 }
 
 /** Asks the test brain a question. */
@@ -180,10 +193,11 @@ export async function askPreview(workspaceId: string, question: string): Promise
   const draft = await getPreviewDraft(workspaceId);
   if (draft?.status !== 'ready') throw new HttpError(409, 'Build the preview brain first.');
 
+  const brain = await brainFor(workspaceId);
   const started = Date.now();
   let answer: string;
   try {
-    const result = await recall({ dataset: previewDataset(workspaceId), query: question });
+    const result = await recall(brain, { dataset: previewDataset(workspaceId), query: question });
     answer = recallText(result).trim() || 'No answer.';
   } catch (error) {
     logger.error('preview.ask_failed', {
@@ -222,14 +236,15 @@ export async function confirmPreview(workspaceId: string): Promise<{ next: strin
 
 /** Leftovers stay registered, so workspace deletion still removes them. */
 async function cleanupPreview(workspaceId: string) {
+  const brain = await brainFor(workspaceId);
   const targets = [
     { kind: 'cognee_dataset' as const, ref: previewDataset(workspaceId) },
     { kind: 'cognee_ontology' as const, ref: previewOntologyKey(workspaceId) },
   ];
   for (const target of targets) {
     try {
-      if (target.kind === 'cognee_dataset') await deleteDatasetByName(target.ref);
-      else await deleteOntology(target.ref);
+      if (target.kind === 'cognee_dataset') await deleteDatasetByName(brain, target.ref);
+      else await deleteOntology(brain, target.ref);
       await getDb().workspaceResource.deleteMany({ where: { workspaceId, ...target } });
     } catch (error) {
       logger.error('preview.cleanup_failed', {

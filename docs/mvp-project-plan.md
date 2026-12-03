@@ -67,7 +67,7 @@ Customer chat ──► Front-line agent ──► tools ──► client Supaba
 | --- | --- | --- |
 | **Client Supabase** | The business's own records (customers, orders, applications…) | The client. We only read it, through a read-only role |
 | **Client Notion** | The back office: requests, decisions, staff, rules, reports | The client. Created or mapped during onboarding |
-| **Cognee Cloud** | The brain: facts, conversations, decisions, preferences, insights | Us, one dataset per business, erased on disconnect |
+| **Cognee Cloud** | The brain: facts, conversations, decisions, preferences, insights | The business: its own Cognee Cloud tenant (URL + API key, stored encrypted); we create and erase only our own datasets |
 | **Neon** (ours) | Accounts (Neon Auth), workspaces, encrypted connections, onboarding state, ontology versions, memory index, events, conversation checkpoints, deletion tracking | Us. Never shared with clients; holds no business records |
 | **Langfuse** | Traces of every agent run, tool call and rule evaluation | Us, erased with the workspace |
 
@@ -313,7 +313,7 @@ from the Supabase demo data.
 ### Phase 2: Onboarding Agent (backend and frontend)
 
 Flow: **Sign up / log in → Connect Supabase → Describe business → Design
-ontology → Preview brain → Connect Notion → Set up back office → Review and
+ontology → Connect your brain (own Cognee Cloud) → Preview brain → Connect Notion → Set up back office → Review and
 approve → Build brain → Ready.** State is saved in Neon so onboarding resumes
 after a refresh.
 

@@ -152,8 +152,8 @@ export async function confirmOntology(workspaceId: string): Promise<{ next: stri
     turtle_chars: compiled.ontologyTurtle.length,
     prompt_chars: compiled.extractionPrompt.length,
   });
-  if (stepIndex(step) < stepIndex('preview_brain')) await goToStep(workspaceId, 'preview_brain');
-  return { next: '/onboarding/preview_brain' };
+  if (stepIndex(step) < stepIndex('connect_brain')) await goToStep(workspaceId, 'connect_brain');
+  return { next: '/onboarding/connect_brain' };
 }
 
 async function readSchema(workspaceId: string): Promise<DiscoveredSchema> {

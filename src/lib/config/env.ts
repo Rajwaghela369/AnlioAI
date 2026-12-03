@@ -46,10 +46,10 @@ const schema = z.object({
   DEMO_SUPABASE_ADMIN_URL: optional(z.string().url()),
   DEMO_CONSULTANCY_SUPABASE_ADMIN_URL: optional(z.string().url()),
 
-  // Cognee Cloud: per-tenant host, no /api suffix.
-  COGNEE_BASE_URL: z.string().url(),
-  COGNEE_API_KEY: z.string().min(1),
-  COGNEE_TENANT_ID: z.string().min(1),
+  // Our own Cognee Cloud test tenant, for check:infra only. Each business
+  // connects its own tenant during onboarding (stored encrypted per workspace).
+  COGNEE_BASE_URL: optional(z.string().url()),
+  COGNEE_API_KEY: optional(z.string().min(1)),
   // The tenant host does not name a region, so the workspace region is
   // declared here and held to the EU rule below.
   COGNEE_REGION: z.string().min(2).default('eu'),

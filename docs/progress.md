@@ -4,8 +4,8 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–4b built; Raj is trying the designer chat.
-Next: 4c (compile for Cognee), then part 5 (Preview the brain).
+**Now:** Phase 2 parts 0–4 built.
+Next: part 5 (Preview the brain): upload the ontology, cognify ~20 records with and without the compiled model, compare answers.
 Built together with Codex (see `AGENTS.md`).
 
 | Phase | State |
@@ -166,7 +166,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 1 | Login | **built**, to be tried by Raj |
 | 2 | Connect Supabase | **built**, to be tried by Raj |
 | 3 | Describe the business | **built**, to be tried by Raj |
-| 4 | Ontology Designer | 4a tried by Raj; 4b **built** (designer chat, undo), to be tried by Raj; 4c Cognee compile open |
+| 4 | Ontology Designer | **built**: 4a and 4b tried by Raj; 4c Cognee compile built (used and judged in part 5) |
 | 5 | Preview the brain | open |
 | 6 | Notion and back office | open |
 | 7 | Review, build, ready | open |
@@ -199,7 +199,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Designer agent (4b) with tools only (`ontology/edit.ts` + `designer-agent.ts`): rename/add/remove type, role, description, add/remove/rename field, privacy, add/remove/rename link, business; refused edits come back as "Not done"; step-1 sensitive flags cannot be lowered
 - [x] Chat screen + live React Flow diagram; undo (20 versions; recreate is undoable too)
 - [x] Validation errors shown in plain words; limit ≤ 15 types; step-1 sensitive flags must stay sensitive
-- [ ] Compile for Cognee (`graphModel`, ontology file) behind a switch
+- [x] Compile for Cognee (4c, `ontology/compile-cognee.ts`): graphModel as a Pydantic JSON Schema (one class per type, links as edge fields, only normal fields) and the map as OWL/Turtle; made on Continue, `useCompiledInBrain` stays null until the preview decides; `npm run ontology:compile -- <workspaceId>` writes both to `.tmp/cognee/` (checked with rdflib and datamodel-codegen)
 
 ### Part 5 — Preview the brain
 - [ ] ~20 records into a temporary dataset (registered as a resource)
@@ -322,3 +322,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-02 | Agents switched from Gemini to OpenAI (`gpt-5.4-mini`, Responses API, low reasoning) through LangChain: `gemini-3-flash-preview` answered 503 or not at all in about half the runs; OpenAI drafts the brief in ~4 s. No-credit errors fail fast (`quota_exhausted`). |
 | 2026-12-02 | Phase 2 part 4a: ontology first draft (database structure in code, AI names/roles only, merged and validated) and diagram. Shared `structuredAgent` runner for one-shot structured AI calls. |
 | 2026-12-02 | Phase 2 part 4b: designer chat agent editing the ontology only through checked edit functions, undo history, chat kept in the draft. Shared `withRetries` for agent runs. |
+| 2026-12-03 | Phase 2 part 4c: ontology compiled for Cognee (graphModel JSON Schema + Turtle) on Continue; diagram light canvas for dark mode. |

@@ -1,5 +1,6 @@
 import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
+import { compileForCognee } from '@/lib/ontology/compile-cognee';
 import { runDesigner } from '@/lib/ontology/designer-agent';
 import { suggestOntology } from '@/lib/ontology/draft-agent';
 import { mergeSuggestion } from '@/lib/ontology/merge';
@@ -29,6 +30,8 @@ export async function getOntologyDraft(workspaceId: string): Promise<OntologyDra
     createdAt: draft.createdAt ?? new Date().toISOString(),
     history: draft.history ?? [],
     chat: draft.chat ?? [],
+    compiled: draft.compiled,
+    useCompiledInBrain: draft.useCompiledInBrain ?? null,
   };
 }
 
@@ -141,6 +144,14 @@ export async function confirmOntology(workspaceId: string): Promise<{ next: stri
   if (draft.issues.length > 0) {
     throw new HttpError(409, 'Fix the listed problems before continuing.');
   }
+  const compiled = compileForCognee(draft.ontology);
+  await saveDraft(workspaceId, 'ontology', { ...draft, compiled, useCompiledInBrain: null });
+  logger.info('ontology.compiled', {
+    workspace_id: workspaceId,
+    classes: draft.ontology.types.length,
+    links: draft.ontology.relations.length,
+    turtle_chars: compiled.ontologyTurtle.length,
+  });
   if (stepIndex(step) < stepIndex('preview_brain')) await goToStep(workspaceId, 'preview_brain');
   return { next: '/onboarding/preview_brain' };
 }

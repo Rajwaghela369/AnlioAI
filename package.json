@@ -26,7 +26,8 @@
     "brain:build": "tsx scripts/brain-build.ts",
     "seed:consultancy": "tsx scripts/seed-consultancy.ts",
     "setup:consultancy-notion": "tsx scripts/setup-consultancy-notion.ts",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.ts\""
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.ts\"",
+    "ontology:compile": "tsx scripts/compile-ontology.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

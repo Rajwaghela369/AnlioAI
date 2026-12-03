@@ -19,6 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import type { EntityType, Field, Ontology } from '@/lib/ontology/schema';
 import '@xyflow/react/dist/style.css';
 
+const EDGE_COLOR = '#64748b';
+
 type Props = {
   ontology: Ontology;
   selected?: string;
@@ -50,9 +52,11 @@ export function OntologyDiagram({ ontology, selected, onSelect }: Props) {
     setNodes(layout.nodes);
   }, [layout.nodes, setNodes]);
 
+  // React Flow follows the system dark mode; a fixed light canvas keeps the arrows readable.
   return (
-    <div className="h-[640px] overflow-hidden rounded-xl border bg-muted/20">
+    <div className="h-[640px] overflow-hidden rounded-xl border bg-slate-50">
       <ReactFlow<OntologyNode, Edge>
+        className="light"
         nodes={nodes}
         edges={layout.edges}
         nodeTypes={nodeTypes}
@@ -66,7 +70,7 @@ export function OntologyDiagram({ ontology, selected, onSelect }: Props) {
         minZoom={0.25}
         maxZoom={1.5}
       >
-        <Background gap={18} size={1} color="var(--border)" />
+        <Background gap={18} size={1.2} color="#cbd5e1" />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>
@@ -175,9 +179,10 @@ function createLayout(ontology: Ontology, selected?: string) {
     target: relation.to,
     type: 'smoothstep',
     label: relation.name.replaceAll('_', ' '),
-    markerEnd: { type: MarkerType.ArrowClosed },
-    labelStyle: { fontSize: 11, fill: 'var(--muted-foreground)' },
-    labelBgStyle: { fill: 'var(--card)' },
+    style: { stroke: EDGE_COLOR, strokeWidth: 1.6 },
+    markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLOR, width: 18, height: 18 },
+    labelStyle: { fontSize: 11, fill: '#334155' },
+    labelBgStyle: { fill: '#ffffff', stroke: '#e2e8f0' },
     labelBgPadding: [4, 2],
     labelBgBorderRadius: 4,
   }));

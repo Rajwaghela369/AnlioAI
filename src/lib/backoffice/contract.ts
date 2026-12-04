@@ -4,6 +4,10 @@ export const STATUSES = ['New', 'In progress', 'Waiting', 'Approved', 'Rejected'
 export type Status = (typeof STATUSES)[number];
 
 export const REQUEST_TYPES = ['Refund', 'Approval', 'Complaint', 'Question', 'Other'] as const;
+export type RequestType = (typeof REQUEST_TYPES)[number];
+
+export const PRIORITIES = ['Urgent', 'Normal'] as const;
+export type Priority = (typeof PRIORITIES)[number];
 
 /** What a field holds, independent of the Notion property type used for it. */
 export type FieldKind =
@@ -50,6 +54,7 @@ export const CONTRACT = {
       customer: { label: 'Customer', kind: 'text' },
       subject: { label: 'Subject', kind: 'text' },
       amount: { label: 'Amount', kind: 'number' },
+      priority: { label: 'Priority', kind: 'choice', options: PRIORITIES },
       owner: { label: 'Owner', kind: 'text' },
       outcomeNote: { label: 'Outcome note', kind: 'text' },
       traceLink: { label: 'Trace', kind: 'url' },

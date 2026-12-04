@@ -12,3 +12,12 @@ export async function onboardingWorkspaceId(): Promise<string> {
   }
   return workspace.id;
 }
+
+/** For business API routes: the signed-in owner's finished workspace. */
+export async function activeWorkspaceId(): Promise<string> {
+  const { data } = await auth.getSession();
+  if (!data?.user) throw new HttpError(401, 'Please sign in again.');
+  const workspace = await workspaceForOwner(data.user.id);
+  if (workspace.status !== 'active') throw new HttpError(409, 'Finish onboarding first.');
+  return workspace.id;
+}

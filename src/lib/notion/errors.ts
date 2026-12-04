@@ -39,6 +39,8 @@ export async function withNotion<T>(
   try {
     return await run();
   } catch (error) {
+    // A cancelled request (e.g. the page was left) is not a Notion failure.
+    if ((error as Error).name === 'AbortError') throw error;
     if (!(error instanceof HttpError)) {
       logger.error(event, {
         workspace_id: workspaceId,

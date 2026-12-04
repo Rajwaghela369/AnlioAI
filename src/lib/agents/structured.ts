@@ -3,7 +3,7 @@ import { createAgent, toolStrategy } from 'langchain';
 import type { z } from 'zod';
 import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
-import { isBusyError, isQuotaError, platformModel, traced } from './model';
+import { isBusyError, isQuotaError, platformModel, traced, type ReasoningEffort } from './model';
 
 // The model API is sometimes briefly overloaded; a retry after a short pause usually works.
 const ATTEMPTS = 3;
@@ -15,12 +15,13 @@ type StructuredTask<S extends z.ZodObject> = {
   name: string;
   instructions: string;
   schema: S;
+  effort?: ReasoningEffort;
 };
 
 /** A tool-less agent that answers once in a fixed Zod shape. */
 export function structuredAgent<S extends z.ZodObject>(task: StructuredTask<S>) {
   const agent = createAgent({
-    model: platformModel({ effort: 'low' }),
+    model: platformModel({ effort: task.effort ?? 'low' }),
     tools: [],
     systemPrompt: task.instructions,
     // On a malformed answer the model is told what was wrong and tries again.

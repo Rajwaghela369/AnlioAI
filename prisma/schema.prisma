@@ -74,6 +74,7 @@ model Workspace {
   ontologies    WorkspaceOntology[]
   memoryRecords MemoryRecord[]
   onboarding    OnboardingState?
+  conversations Conversation[]
 
   @@index([ownerUserId])
   @@index([status, updatedAt])
@@ -163,4 +164,51 @@ model DeletionReceipt {
   steps         Json
 
   @@map("deletion_receipts")
+}
+
+/// One customer chat: the owner plays a customer (persona) of their own business.
+model Conversation {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  /// The persona: `<table>:<key>` of their Customer record, e.g. `students:S-0007`.
+  customerKey String   @map("customer_key")
+  startedAt   DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  events    AgentEvent[]
+
+  @@index([workspaceId, customerKey])
+  @@map("conversations")
+}
+
+model Message {
+  id             BigInt   @id @default(autoincrement())
+  conversationId String   @map("conversation_id") @db.Uuid
+  /// customer | agent | outcome (posted by the request watcher)
+  role           String
+  text           String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, id])
+  @@map("messages")
+}
+
+/// One per agent turn: what the router, tools and decision did. Read by the inspector and Insights.
+model AgentEvent {
+  id             BigInt   @id @default(autoincrement())
+  conversationId String   @map("conversation_id") @db.Uuid
+  route          Json
+  tools          Json     @default("[]")
+  decision       Json?
+  requestPageId  String?  @map("request_page_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, id])
+  @@index([requestPageId])
+  @@map("agent_events")
 }

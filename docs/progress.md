@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 done: Raj onboarded the consultancy through the UI and went live. Next: Phase 3 planning.
+**Now:** Phase 3a parts 1–2 built; Raj tries Business home. Next: part 3, the front-line agent.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -231,6 +231,19 @@ Neon Auth (part 1).
 
 ---
 
+## Phase 3a — Front-line and the request loop
+
+| Part | What | State |
+| --- | --- | --- |
+| 1 | Chat tables in Neon | **built** |
+| 2 | Rules from Notion, rule agent, `verify()`, Priority | **built**, to be tried by Raj |
+| 3 | Front-line agent (LangGraph: route → respond → check → save) | open |
+| 4 | Customer chat screen, persona picker, decision inspector | open |
+| 5 | Human requests and Case Brief | open |
+| 6 | Request loop (worker) | open |
+| 7 | Insights Analyst | open |
+| 8 | Check on NordHaus, then Raj on the consultancy | open |
+
 ## Decisions
 
 ### Plan v2 (2 Dec 2026)
@@ -335,3 +348,4 @@ Neon Auth (part 1).
 | 2026-12-03 | Part 6 complete: Set up back office (discover, create or map with AI suggestion + owner check, staff and rules to Notion, adapter). Tested on throwaway Notion pages, then trashed. |
 | 2026-12-04 | Preview removed: onboarding builds the complete brain once, after Review. Part 7 built: Review and approve, Build (incremental sync + cognify with the owner's ontology, progress, retry), streamed "Ask your brain", Go live. Designer chat reply streamed. Tested on 40 NordHaus records (built in 49 s), then cleaned up. |
 | 2026-12-04 | Phase 2 done: the consultancy onboarded end to end by Raj (Review → build 298 records → ask → Go live → business home). |
+| 2026-12-04 | Phase 3a parts 1–2: chat tables (conversations, messages, agent_events); decisions read rules and staff live from Notion, a rule agent proposes and `verify()` checks it (floor: a person always handles actions); Priority field; Business home lists the rules. Tested on Raj's 15 rules (read only) and a throwaway Requests database. |

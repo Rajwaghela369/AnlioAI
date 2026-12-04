@@ -350,12 +350,36 @@ brains answer questions about their own data.
 
 ### Phase 3: Front-line and back-office agents
 
-**3a, the working path:** front-line agent (case-type router, playbooks, generic
-tools, decision gate, memory write-back), rule sentences compiled into
-structured rules and confirmed at the end of onboarding, the request loop
-(Notion → staff Done → worker → customer updated), Case Brief and Insights
-Analyst, events in Neon, customer chat with persona picker and the decision
-inspector panel.
+**3a, the working path** (decided 2026-12-04):
+
+- **Front-line agent** = one small LangGraph graph: `route → respond → check → save`.
+  The router (structured call) gives case type (Inform, Status, Request, Hand-over in 3a),
+  whether a decision is needed, request type and reference; it picks the playbook and the
+  allowed tools. The reply streams.
+- **Custom tools only** (no MCP for the front-line): read the persona's own records from
+  Supabase (our parameterised SQL from the map, normal fields only, customer ID from the
+  session), recall scoped to the customer, read their own requests, `start_request`.
+- **Decisions:** rules stay plain sentences in Notion Decision Rules, read live. Inside
+  `start_request` a **rule agent** reads the facts the tools actually read, the active rules
+  and Staff & Roles, and returns a structured decision (outcome, rule, approver, priority,
+  facts used, reason). **`verify()`** (code) checks it: rule exists and is active, every cited
+  fact matches what the tools read, approver is a real role that handles the type; anything
+  failing falls back to a plain human request. **The floor:** an action always ends with a
+  person (human request or hand-over); the customer asking for a person is always a hand-over.
+  Requests carry **Priority** (Urgent/Normal).
+- **Promise check** (code): a reply promising an outcome without a decision in that turn is
+  rewritten once, else handed over.
+- **Connected through shared places,** not agent-to-agent calls: Notion Requests, Neon
+  `conversations`/`messages`/`agent_events`, the brain. Back-office agents: Case Brief (on each
+  request), request watcher (worker, every minute: Done → Decisions row, brain memory, outcome
+  message in the chat), Insights Analyst (weekly + a button).
+- Chat history lives in our Neon tables (no LangGraph checkpointer). Brain write-back is
+  batched in the worker.
+- Screens: customer chat with persona picker and decision inspector; Business home shows the
+  active rules (read live) and offers to add the Priority field.
+
+Parts: 1 chat tables · 2 rules, rule agent, `verify()`, Priority · 3 front-line agent ·
+4 chat screen · 5 requests and Case Brief · 6 request loop · 7 Insights Analyst · 8 check.
 
 **3b, completion:** all 7 case types, image and document check, long
 conversations, EN/DE, the learning loop (feedback, signals, nightly `improve`,

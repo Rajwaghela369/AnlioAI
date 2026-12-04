@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 onboarding built end to end (parts 0–7, preview removed); Raj is trying it.
+**Now:** Phase 2 done: Raj onboarded the consultancy through the UI and went live. Next: Phase 3 planning.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -224,7 +224,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Ask your brain: the real brain's answer streamed (Cognee recall `stream: true`); questions and answers not stored
 - [x] Go live: example questions cleared, workspace `active`, on to `/home`
 - [x] Designer chat reply streamed (NDJSON: text, change, done, error)
-- [ ] Exit check: Raj onboards the consultancy through the UI and asks the brain (small data)
+- [x] Exit check: Raj onboarded the consultancy through the UI (298 records, built in ~3 min), asked the brain, went live
 
 **Needed from you along the way:** the second Supabase project (part 0), enabling
 Neon Auth (part 1).
@@ -334,3 +334,4 @@ Neon Auth (part 1).
 | 2026-12-03 | Part 6a: Connect Notion with the business's own internal integration and one shared page; new step Set up back office; Notion OAuth settings and the revoke deletion step removed. |
 | 2026-12-03 | Part 6 complete: Set up back office (discover, create or map with AI suggestion + owner check, staff and rules to Notion, adapter). Tested on throwaway Notion pages, then trashed. |
 | 2026-12-04 | Preview removed: onboarding builds the complete brain once, after Review. Part 7 built: Review and approve, Build (incremental sync + cognify with the owner's ontology, progress, retry), streamed "Ask your brain", Go live. Designer chat reply streamed. Tested on 40 NordHaus records (built in 49 s), then cleaned up. |
+| 2026-12-04 | Phase 2 done: the consultancy onboarded end to end by Raj (Review → build 298 records → ask → Go live → business home). |

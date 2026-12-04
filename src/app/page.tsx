@@ -1,8 +1,17 @@
+import Image from 'next/image';
 import Link from 'next/link';
 
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+      <Image
+        alt=""
+        className="size-16 rounded-2xl"
+        height={64}
+        priority
+        src="/logo.png"
+        width={64}
+      />
       <div className="space-y-3">
         <h1 className="text-4xl font-semibold tracking-tight">Anlio AI</h1>
         <p className="text-muted-foreground">An AI support agent built from your own data</p>

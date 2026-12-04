@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { Logo } from '@/components/app/logo';
 import { UserMenu } from '@/components/app/user-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -6,7 +7,7 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex h-16 items-center justify-between border-b px-6">
-        <span className="font-semibold tracking-tight">Anlio AI</span>
+        <Logo />
         <UserMenu />
       </header>
       <main className="flex flex-1 flex-col">

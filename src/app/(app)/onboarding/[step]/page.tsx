@@ -7,9 +7,13 @@ import { SetUpBackOfficeStep } from '@/components/onboarding/set-up-back-office-
 import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
 import { DescribeBusinessStep } from '@/components/onboarding/describe-business-step';
 import { DesignOntologyStep } from '@/components/onboarding/design-ontology-step';
+import { ReviewStep } from '@/components/onboarding/review-step';
+import { BuildStep } from '@/components/onboarding/build-step';
 import { requireOnboarding } from '@/lib/onboarding/guard';
+import { getBuildView } from '@/lib/onboarding/build-step';
 import { getDescribeBusinessView } from '@/lib/onboarding/brief-step';
 import { getDesignOntologyView } from '@/lib/onboarding/ontology-step';
+import { getReviewView } from '@/lib/onboarding/review-step';
 import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { getConnectBrainView } from '@/lib/onboarding/brain-step';
 import { getConnectNotionView } from '@/lib/onboarding/notion-step';
@@ -85,6 +89,22 @@ export default async function OnboardingStepPage({
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10">
         <StepBar current={step} />
         <DesignOntologyStep view={await getDesignOntologyView(context.workspaceId)} />
+      </div>
+    );
+  }
+  if (step === 'review') {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <ReviewStep view={await getReviewView(context.workspaceId)} />
+      </div>
+    );
+  }
+  if (step === 'build') {
+    return (
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
+        <StepBar current={step} />
+        <BuildStep view={await getBuildView(context.workspaceId)} />
       </div>
     );
   }

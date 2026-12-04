@@ -217,6 +217,76 @@ export async function recall(
   });
 }
 
+/** Asks with `stream: true` and yields the answer text as it arrives (plain JSON replies come as one piece). */
+export async function* recallStream(
+  conn: CogneeConnection,
+  params: { dataset: string; query: string },
+): AsyncGenerator<string> {
+  const url = new URL('/api/v1/recall', conn.baseUrl);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'X-Api-Key': conn.apiKey, 'content-type': 'application/json' },
+    body: JSON.stringify({ query: params.query, datasets: [params.dataset], stream: true }),
+    signal: AbortSignal.timeout(120_000),
+  }).catch((error: Error) => {
+    throw new CogneeError(`Cognee unreachable on /api/v1/recall: ${error.message}`);
+  });
+  if (!res.ok || !res.body) {
+    const detail = await res.text().catch(() => '');
+    logger.warn('cognee.request_failed', {
+      path: '/api/v1/recall',
+      status: res.status,
+      detail_len: detail.length,
+    });
+    throw new CogneeError(`Cognee ${res.status} on /api/v1/recall`, res.status);
+  }
+
+  if (!(res.headers.get('content-type') ?? '').includes('event-stream')) {
+    const raw = await res.text();
+    yield recallText(raw ? safeJson(raw) : '');
+    return;
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const reader = res.body.getReader();
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    buffer += decoder.decode(read.value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const text = streamedText(line);
+      if (text) yield text;
+    }
+  }
+  const last = streamedText(buffer);
+  if (last) yield last;
+}
+
+/** One server-sent line → its text, whether the data is a JSON event or plain text. */
+function streamedText(line: string): string {
+  if (!line.startsWith('data:')) return '';
+  const data = line.slice(5).trimStart();
+  if (!data || data === '[DONE]') return '';
+  const value = safeJson(data);
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    const v = value as Record<string, unknown>;
+    for (const field of ['delta', 'text', 'content', 'token', 'answer']) {
+      if (typeof v[field] === 'string') return v[field] as string;
+    }
+  }
+  return '';
+}
+
+function safeJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export function recallText(result: unknown): string {
   const items = Array.isArray(result) ? result : [result];
   const texts = items.flatMap((item) => {

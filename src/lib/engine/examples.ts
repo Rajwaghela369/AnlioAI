@@ -2,7 +2,7 @@ import type { EntityType, Ontology } from '@/lib/ontology/schema';
 import type { RecordsByType } from './read';
 
 /** Questions about records that are really in the brain, so it can answer them. */
-export function exampleQuestions(ontology: Ontology, sample: RecordsByType): string[] {
+export function examplesFor(ontology: Ontology, sample: RecordsByType): string[] {
   const label = (type: EntityType) =>
     type.name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   const idOf = (type: EntityType) => {

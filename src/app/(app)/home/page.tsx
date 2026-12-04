@@ -1,5 +1,6 @@
 import { requireActiveWorkspace } from '@/lib/onboarding/guard';
 import { getHomeView } from '@/lib/home/home';
+import { InsightsCard } from '@/components/home/insights-card';
 import { RulesCard } from '@/components/home/rules-card';
 import { buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
@@ -24,6 +25,7 @@ export default async function HomePage() {
       </div>
 
       <RulesCard view={view} />
+      <InsightsCard view={view} />
     </div>
   );
 }

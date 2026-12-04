@@ -20,12 +20,15 @@ import { disconnectDb } from '../src/lib/db/client';
 import { logger } from '../src/lib/logging/logger';
 import { getSpanProcessor, shutdownLangfuse } from '../src/lib/observability/langfuse';
 import { runRequestLoop } from '../src/lib/backoffice/request-loop';
+import { writeWeeklyInsights } from '../src/lib/insights/analyst';
 import { sweep } from '../src/lib/workspace/sweeper';
 
 /** Hourly, on the hour. */
 const SWEEP_SCHEDULE = process.env.SWEEP_SCHEDULE ?? '0 * * * *';
 /** Every minute: requests staff finished, and briefs to retry. */
 const REQUESTS_SCHEDULE = '* * * * *';
+/** Mondays at 07:00: the weekly Insights report. */
+const INSIGHTS_SCHEDULE = '0 7 * * 1';
 
 async function main() {
   const env = getEnv();
@@ -79,6 +82,14 @@ async function main() {
     }
   });
 
+  const insights = cron.schedule(INSIGHTS_SCHEDULE, async () => {
+    try {
+      await writeWeeklyInsights();
+    } catch (error) {
+      logger.error('worker.insights_failed', { error: error as Error });
+    }
+  });
+
   logger.info('worker.started', { schedule: SWEEP_SCHEDULE, node_env: env.NODE_ENV });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -86,6 +97,7 @@ async function main() {
       logger.info('worker.stopping', { signal });
       void task.stop();
       void requests.stop();
+      void insights.stop();
       void shutdown(otel).then(() => process.exit(0));
     });
   }

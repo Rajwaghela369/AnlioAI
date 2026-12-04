@@ -9,7 +9,7 @@ import type { Decision, Ledger } from '@/lib/decisions/types';
 import { logger } from '@/lib/logging/logger';
 import { withNotion } from '@/lib/notion/errors';
 import { backOfficeFor } from './adapter';
-import { text } from './notion';
+import { bullet, heading, paragraph, quote } from './blocks';
 
 const MAX_FACT_LINES = 150;
 const HISTORY = 20;
@@ -177,7 +177,7 @@ function briefBlocks(draft: BriefDraft, decision: Decision | null, facts: Ledger
     heading('Decision'),
     ...decisionLines.map(bullet),
     heading('What the customer was told'),
-    { type: 'quote', quote: { rich_text: text(told || '(nothing yet)') } },
+    quote(told || '(nothing yet)'),
     heading('Suggested next step'),
     paragraph(draft.nextStep),
     ...(draft.openQuestions.length
@@ -194,16 +194,3 @@ function factLabel(key: string, value: Ledger[string]): string {
   const [, table, code, column] = match;
   return `${table} ${code}, ${column.replaceAll('_', ' ')}: ${value}`;
 }
-
-const heading = (content: string) => ({
-  type: 'heading_3',
-  heading_3: { rich_text: text(content) },
-});
-const paragraph = (content: string) => ({
-  type: 'paragraph',
-  paragraph: { rich_text: text(content) },
-});
-const bullet = (content: string) => ({
-  type: 'bulleted_list_item',
-  bulleted_list_item: { rich_text: text(content) },
-});

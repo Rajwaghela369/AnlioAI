@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 3a parts 1–6 built (front-line agent, chat screen, Case Brief, request loop). Next: part 7, Insights Analyst.
+**Now:** Phase 3a parts 1–7 built (front-line agent, chat screen, Case Brief, request loop, Insights Analyst). Next: part 8, the check.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -241,7 +241,7 @@ Neon Auth (part 1).
 | 4 | Customer chat screen, persona picker, decision inspector | **built** |
 | 5 | Human requests and Case Brief | **built** |
 | 6 | Request loop (worker) | **built** |
-| 7 | Insights Analyst | open |
+| 7 | Insights Analyst | **built** |
 | 8 | Check on NordHaus, then Raj on the consultancy | open |
 
 ## Decisions
@@ -353,3 +353,4 @@ Neon Auth (part 1).
 | 2026-12-04 | Phase 3a part 4: /chat screen (persona picker, streamed replies, team updates by polling, "What happened" inspector), Home/Customer chat nav. Front-line speed-ups: one DB connection per turn, rules warmed on chat start, profile in the prompt. Browser-tested as S-0007; test request trashed. |
 | 2026-12-04 | Phase 3a part 5: Case Brief. After a turn that creates a request, a brief is written into the Notion request page in the background (summary, facts picked by key with values filled by code, decision, what the customer was told, next step, open questions). It reads the customer's own records and the active rules. agent_events gained facts + briefed_at (migration applied with deploy; the chat_tables migration checksum differs, so `migrate dev` wants a reset: do not reset). Tested as S-0007; brief on the page ~5 s after the reply; test request trashed. |
 | 2026-12-04 | Phase 3a part 6: request loop in the worker (every minute). A request set to Approved/Rejected/Done is claimed once (agent_events.closed_at), gets a Decisions row, an "Update from the team" message in the chat (fixed wording + the outcome note) and a brain memory tagged to the customer (add + background cognify). Trashed requests close silently. Briefs that failed are retried after 2 min. Tested on one request (Approved): one close, no repeat; test request, decision row and chat removed; one test memory tagged TEST-0000 stays in the brain. |
+| 2026-12-04 | Phase 3a part 7: Insights Analyst. Weekly (worker, Mondays 07:00, workspaces with chats) and from an Insights card on Business home. Numbers counted in code (chats, case types, requests, hand-overs, safety defaults, time to close, rules used, failed lookups); the AI adds themes, observations and suggestions in words only. Report goes to a page under their Notion Reports; a short note goes to the brain under node set `insights` (not recalled in customer chats). insight_reports table; a second report within 10 min is refused. Tested on Raj's week (3 chats); report trashed. |

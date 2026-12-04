@@ -10,6 +10,10 @@ export type HomeView = {
   requestsUrl: string;
   /** False until the optional Priority field is added to their Requests. */
   hasPriority: boolean;
+  reportsUrl: string;
+  /** The latest Insights report, if one was written. */
+  lastReport: { url: string; createdAt: string } | null;
 };
 
 // POST /api/back-office/priority → { ok: true }   (adds or maps the Priority field)
+// POST /api/back-office/insights → { url, createdAt }   (writes this week's report; 409 if too soon or no chats)

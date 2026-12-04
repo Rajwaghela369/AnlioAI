@@ -6,7 +6,7 @@ import { getBackOfficeDraft } from '@/lib/onboarding/back-office-step';
 import type { DbMapping } from '@/lib/onboarding/back-office-types';
 import { saveDraft } from '@/lib/onboarding/state';
 import { CONTRACT, type Priority, type Status } from './contract';
-import { propertyFor, readProperty, toProperties, trash } from './notion';
+import { propertyFor, readProperty, text, toProperties, trash } from './notion';
 
 export type NewRequest = {
   title: string;
@@ -178,6 +178,18 @@ export async function backOfficeFor(workspaceId: string) {
       await notionCall('request.append', () =>
         notion.blocks.children.append({ block_id: pageId, children: blocks as never }),
       );
+    },
+
+    /** A new page under their Reports page; Notion takes at most 100 blocks per call. */
+    async createReport(title: string, blocks: unknown[]): Promise<{ id: string; url: string }> {
+      const page = (await notionCall('report.create', () =>
+        notion.pages.create({
+          parent: { type: 'page_id', page_id: draft.reportsPageId },
+          properties: { title: { title: text(title) } },
+          children: blocks.slice(0, 100) as never,
+        }),
+      )) as { id: string; url?: string };
+      return { id: page.id, url: page.url ?? draft.reportsUrl };
     },
 
     /** For test requests only; real requests stay in the business's Notion. */

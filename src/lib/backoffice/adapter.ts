@@ -19,7 +19,27 @@ export type NewRequest = {
   traceLink?: string;
 };
 
-export type RequestState = { status: Status | null; outcomeNote: string | null };
+export type RequestState = {
+  status: Status | null;
+  outcomeNote: string | null;
+  title: string | null;
+  type: string | null;
+  customer: string | null;
+  subject: string | null;
+  owner: string | null;
+  /** Someone deleted the page in Notion. */
+  trashed: boolean;
+};
+
+export type NewDecision = {
+  case: string;
+  caseType?: string;
+  outcome?: 'Approved' | 'Rejected' | 'Escalated';
+  rule?: string;
+  decidedBy?: string;
+  rationale?: string;
+  date: string;
+};
 
 /** A row of their Decision Rules: the sentence is the rule; the other fields are optional notes. */
 export type RuleRow = { pageId: string; text: string; active: boolean; approver: string | null };
@@ -60,12 +80,31 @@ export async function backOfficeFor(workspaceId: string) {
       const page = await notionCall('request.read', () =>
         notion.pages.retrieve({ page_id: pageId }),
       );
-      const theirs = readProperty(page, requests.fields.status?.name);
+      const read = (key: string) => readProperty(page, requests.fields[key]?.name);
+      const theirs = read('status');
       const ours = Object.entries(requests.statuses).find(([, name]) => name === theirs)?.[0];
       return {
         status: (ours as Status | undefined) ?? null,
-        outcomeNote: readProperty(page, requests.fields.outcomeNote?.name),
+        outcomeNote: read('outcomeNote'),
+        title: read('title'),
+        type: read('type'),
+        customer: read('customer'),
+        subject: read('subject'),
+        owner: read('owner'),
+        trashed: Boolean((page as { in_trash?: boolean }).in_trash),
       };
+    },
+
+    async createDecision(decision: NewDecision): Promise<string> {
+      const decisions = draft.mapping.decisions;
+      await assertStillMatches(notion, decisions);
+      const page = await notionCall('decision.create', () =>
+        notion.pages.create({
+          parent: { type: 'data_source_id', data_source_id: decisions.dataSourceId },
+          properties: toProperties(decisions, decision) as never,
+        }),
+      );
+      return page.id;
     },
 
     /** Active and inactive rules, read live. Rows without a sentence are skipped. */

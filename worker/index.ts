@@ -19,10 +19,13 @@ import { assertEuRegions, getEnv } from '../src/lib/config/env';
 import { disconnectDb } from '../src/lib/db/client';
 import { logger } from '../src/lib/logging/logger';
 import { getSpanProcessor, shutdownLangfuse } from '../src/lib/observability/langfuse';
+import { runRequestLoop } from '../src/lib/backoffice/request-loop';
 import { sweep } from '../src/lib/workspace/sweeper';
 
 /** Hourly, on the hour. */
 const SWEEP_SCHEDULE = process.env.SWEEP_SCHEDULE ?? '0 * * * *';
+/** Every minute: requests staff finished, and briefs to retry. */
+const REQUESTS_SCHEDULE = '* * * * *';
 
 async function main() {
   const env = getEnv();
@@ -63,12 +66,26 @@ async function main() {
     }
   });
 
+  let looping = false;
+  const requests = cron.schedule(REQUESTS_SCHEDULE, async () => {
+    if (looping) return;
+    looping = true;
+    try {
+      await runRequestLoop();
+    } catch (error) {
+      logger.error('worker.requests_failed', { error: error as Error });
+    } finally {
+      looping = false;
+    }
+  });
+
   logger.info('worker.started', { schedule: SWEEP_SCHEDULE, node_env: env.NODE_ENV });
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => {
       logger.info('worker.stopping', { signal });
       void task.stop();
+      void requests.stop();
       void shutdown(otel).then(() => process.exit(0));
     });
   }

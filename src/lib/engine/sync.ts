@@ -148,3 +148,26 @@ async function saveIndex(
     ),
   );
 }
+
+/**
+ * Adds short memories (e.g. request outcomes) to one customer's part of the brain, then starts
+ * a graph update in the background; Cognee only processes the new texts.
+ */
+export async function addMemories(
+  workspaceId: string,
+  memories: { nodeSet: string[]; text: string }[],
+): Promise<void> {
+  if (memories.length === 0) return;
+  const brain = await brainFor(workspaceId);
+  const dataset = datasetNameFor(workspaceId);
+  for (const memory of memories) {
+    await addTexts(brain, { dataset, texts: [memory.text], nodeSet: memory.nodeSet });
+  }
+  const compiled = compileForCognee(await latestOntology(workspaceId));
+  await cognify(brain, {
+    dataset,
+    ontologyKeys: [ontologyKeyFor(workspaceId)],
+    customPrompt: compiled.extractionPrompt,
+  });
+  logger.info('engine.memories_added', { workspace_id: workspaceId, count: memories.length });
+}

@@ -91,7 +91,9 @@ export async function myRequests(ctx: TurnContext) {
         about: route.reference ?? null,
         startedAt: event.createdAt.toISOString().slice(0, 10),
         status: state.status ?? 'unknown',
-        outcomeNote: state.status === 'Done' ? state.outcomeNote : null,
+        outcomeNote: ['Approved', 'Rejected', 'Done'].includes(state.status ?? '')
+          ? state.outcomeNote
+          : null,
       };
     }),
   );

@@ -207,6 +207,8 @@ model AgentEvent {
   /// Everything the tools read this turn (the ledger), for the Case Brief.
   facts          Json?
   briefedAt      DateTime? @map("briefed_at") @db.Timestamptz(6)
+  /// Set when staff finished the request and the loop recorded the outcome.
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

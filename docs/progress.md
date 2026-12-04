@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 3a parts 1–5 built (front-line agent, chat screen, Case Brief). Next: part 6, the request loop (worker).
+**Now:** Phase 3a parts 1–6 built (front-line agent, chat screen, Case Brief, request loop). Next: part 7, Insights Analyst.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -240,7 +240,7 @@ Neon Auth (part 1).
 | 3 | Front-line agent (LangGraph: route → respond → check → save) | **built** (backend + routes) |
 | 4 | Customer chat screen, persona picker, decision inspector | **built** |
 | 5 | Human requests and Case Brief | **built** |
-| 6 | Request loop (worker) | open |
+| 6 | Request loop (worker) | **built** |
 | 7 | Insights Analyst | open |
 | 8 | Check on NordHaus, then Raj on the consultancy | open |
 
@@ -352,3 +352,4 @@ Neon Auth (part 1).
 | 2026-12-04 | Phase 3a part 3: front-line agent as a LangGraph graph (route → hand over or respond with tools → promise check → save), custom tools on Supabase (scoped to the persona, normal fields, links as codes), the brain (recall scoped to the customer: checked that another student's data is not returned), Notion (own requests, start_request through the decision path). Tested on 6 turns as S-0007; test requests trashed. First reply on lookups takes 9–18 s (to speed up later). |
 | 2026-12-04 | Phase 3a part 4: /chat screen (persona picker, streamed replies, team updates by polling, "What happened" inspector), Home/Customer chat nav. Front-line speed-ups: one DB connection per turn, rules warmed on chat start, profile in the prompt. Browser-tested as S-0007; test request trashed. |
 | 2026-12-04 | Phase 3a part 5: Case Brief. After a turn that creates a request, a brief is written into the Notion request page in the background (summary, facts picked by key with values filled by code, decision, what the customer was told, next step, open questions). It reads the customer's own records and the active rules. agent_events gained facts + briefed_at (migration applied with deploy; the chat_tables migration checksum differs, so `migrate dev` wants a reset: do not reset). Tested as S-0007; brief on the page ~5 s after the reply; test request trashed. |
+| 2026-12-04 | Phase 3a part 6: request loop in the worker (every minute). A request set to Approved/Rejected/Done is claimed once (agent_events.closed_at), gets a Decisions row, an "Update from the team" message in the chat (fixed wording + the outcome note) and a brain memory tagged to the customer (add + background cognify). Trashed requests close silently. Briefs that failed are retried after 2 min. Tested on one request (Approved): one close, no repeat; test request, decision row and chat removed; one test memory tagged TEST-0000 stays in the brain. |

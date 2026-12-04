@@ -6,7 +6,7 @@ import { isStepId, stepIndex, type OnboardingStepId } from './steps';
 
 /** Draft sections saved between steps. */
 export type DraftKey =
-  'supabase' | 'brief' | 'ontology' | 'brain' | 'preview' | 'notion' | 'backOffice';
+  'supabase' | 'brief' | 'ontology' | 'brain' | 'build' | 'notion' | 'backOffice';
 export type Drafts = Partial<Record<DraftKey, unknown>>;
 
 export type OnboardingSnapshot = { step: OnboardingStepId; drafts: Drafts };

@@ -7,11 +7,9 @@ import { SetUpBackOfficeStep } from '@/components/onboarding/set-up-back-office-
 import { ConnectSupabaseStep } from '@/components/onboarding/connect-supabase-step';
 import { DescribeBusinessStep } from '@/components/onboarding/describe-business-step';
 import { DesignOntologyStep } from '@/components/onboarding/design-ontology-step';
-import { PreviewBrainStep } from '@/components/onboarding/preview-brain-step';
 import { requireOnboarding } from '@/lib/onboarding/guard';
 import { getDescribeBusinessView } from '@/lib/onboarding/brief-step';
 import { getDesignOntologyView } from '@/lib/onboarding/ontology-step';
-import { getPreviewBrainView } from '@/lib/onboarding/preview-step';
 import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { getConnectBrainView } from '@/lib/onboarding/brain-step';
 import { getConnectNotionView } from '@/lib/onboarding/notion-step';
@@ -26,7 +24,6 @@ const descriptions: Record<string, string> = {
   describe_business: 'Tell Anlio AI about your business, customers, and support style.',
   design_ontology: 'Shape the concepts and relationships your support agent will understand.',
   connect_brain: 'Connect the Cognee Cloud account where your business brain lives.',
-  preview_brain: 'Ask a small preview of your support brain questions before it goes live.',
   connect_notion: 'Connect the Notion workspace where your team handles requests.',
   set_up_back_office: 'Create or map the Notion databases your team works in.',
   review: 'Review the setup and approve what Anlio AI will use.',
@@ -88,14 +85,6 @@ export default async function OnboardingStepPage({
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10">
         <StepBar current={step} />
         <DesignOntologyStep view={await getDesignOntologyView(context.workspaceId)} />
-      </div>
-    );
-  }
-  if (step === 'preview_brain') {
-    return (
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
-        <PreviewBrainStep view={await getPreviewBrainView(context.workspaceId)} />
       </div>
     );
   }

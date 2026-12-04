@@ -62,8 +62,8 @@ export async function confirmBrain(workspaceId: string): Promise<{ next: string 
   if (!(await getBrainDraft(workspaceId))) {
     throw new HttpError(409, 'Connect your Cognee brain first.');
   }
-  if (stepIndex(step) < stepIndex('preview_brain')) await goToStep(workspaceId, 'preview_brain');
-  return { next: '/onboarding/preview_brain' };
+  if (stepIndex(step) < stepIndex('connect_notion')) await goToStep(workspaceId, 'connect_notion');
+  return { next: '/onboarding/connect_notion' };
 }
 
 /** Runs one connection check and turns Cognee failures into plain messages. */

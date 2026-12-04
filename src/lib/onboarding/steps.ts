@@ -4,7 +4,6 @@ export const ONBOARDING_STEPS = [
   { id: 'describe_business', label: 'Describe your business' },
   { id: 'design_ontology', label: 'Design the ontology' },
   { id: 'connect_brain', label: 'Connect your brain' },
-  { id: 'preview_brain', label: 'Preview the brain' },
   { id: 'connect_notion', label: 'Connect Notion' },
   { id: 'set_up_back_office', label: 'Set up back office' },
   { id: 'review', label: 'Review and approve' },

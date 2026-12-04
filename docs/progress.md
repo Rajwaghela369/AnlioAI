@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 3a parts 1–3 built (front-line agent backend). Next: part 4, the chat screen.
+**Now:** Phase 3a parts 1–4 built (front-line agent + chat screen). Next: part 5, Requests + Case Brief.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -238,7 +238,7 @@ Neon Auth (part 1).
 | 1 | Chat tables in Neon | **built** |
 | 2 | Rules from Notion, rule agent, `verify()`, Priority | **built**, to be tried by Raj |
 | 3 | Front-line agent (LangGraph: route → respond → check → save) | **built** (backend + routes) |
-| 4 | Customer chat screen, persona picker, decision inspector | open |
+| 4 | Customer chat screen, persona picker, decision inspector | **built** |
 | 5 | Human requests and Case Brief | open |
 | 6 | Request loop (worker) | open |
 | 7 | Insights Analyst | open |
@@ -350,3 +350,4 @@ Neon Auth (part 1).
 | 2026-12-04 | Phase 2 done: the consultancy onboarded end to end by Raj (Review → build 298 records → ask → Go live → business home). |
 | 2026-12-04 | Phase 3a parts 1–2: chat tables (conversations, messages, agent_events); decisions read rules and staff live from Notion, a rule agent proposes and `verify()` checks it (floor: a person always handles actions); Priority field; Business home lists the rules. Tested on Raj's 15 rules (read only) and a throwaway Requests database. |
 | 2026-12-04 | Phase 3a part 3: front-line agent as a LangGraph graph (route → hand over or respond with tools → promise check → save), custom tools on Supabase (scoped to the persona, normal fields, links as codes), the brain (recall scoped to the customer: checked that another student's data is not returned), Notion (own requests, start_request through the decision path). Tested on 6 turns as S-0007; test requests trashed. First reply on lookups takes 9–18 s (to speed up later). |
+| 2026-12-04 | Phase 3a part 4: /chat screen (persona picker, streamed replies, team updates by polling, "What happened" inspector), Home/Customer chat nav. Front-line speed-ups: one DB connection per turn, rules warmed on chat start, profile in the prompt. Browser-tested as S-0007; test request trashed. |

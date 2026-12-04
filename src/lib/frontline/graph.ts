@@ -52,7 +52,9 @@ export async function runTurn(ctx: TurnContext, events: TurnEvents): Promise<Tur
     .addEdge('save', END)
     .compile();
 
-  const final = await graph.invoke({ reply: '', rewritten: false, result: null });
+  const final = await graph
+    .invoke({ reply: '', rewritten: false, result: null })
+    .finally(() => ctx.data.close());
   if (!final.result) throw new HttpError(500, 'The reply was not saved.');
   return final.result;
 }

@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Logo } from '@/components/app/logo';
+import { AppNav } from '@/components/app/app-nav';
 import { UserMenu } from '@/components/app/user-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -8,6 +9,7 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
     <div className="flex min-h-screen flex-col">
       <header className="flex h-16 items-center justify-between border-b px-6">
         <Logo />
+        <AppNav />
         <UserMenu />
       </header>
       <main className="flex flex-1 flex-col">

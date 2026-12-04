@@ -1,6 +1,8 @@
 import { requireActiveWorkspace } from '@/lib/onboarding/guard';
 import { getHomeView } from '@/lib/home/home';
 import { RulesCard } from '@/components/home/rules-card';
+import { buttonVariants } from '@/components/ui/button';
+import Link from 'next/link';
 
 // Signed-in page: wait for the session check rather than prerender a shell.
 export const instant = false;
@@ -16,6 +18,9 @@ export default async function HomePage() {
         <p className="text-muted-foreground">
           Your support agent uses your data, your brain and the rules your team keeps in Notion.
         </p>
+        <Link className={buttonVariants({ className: 'mt-3' })} href="/chat">
+          Open customer chat
+        </Link>
       </div>
 
       <RulesCard view={view} />

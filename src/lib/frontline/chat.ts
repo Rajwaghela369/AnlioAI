@@ -26,7 +26,15 @@ export async function startChat(workspaceId: string, personaKey: string) {
     customerKeyOf(ontology, personaKey),
     {},
   );
-  await readCustomerData(() => data.profile());
+  try {
+    await readCustomerData(() => data.profile());
+  } finally {
+    await data.close();
+  }
+  // Warms the rules cache so the first message does not wait on Notion.
+  rulesAndStaffFor(workspaceId).catch((error: Error) =>
+    logger.warn('frontline.rules_warm_failed', { workspace_id: workspaceId, error: error.name }),
+  );
   return { conversationId: await startConversation(workspaceId, personaKey) };
 }
 
@@ -53,9 +61,6 @@ export async function sendMessage(
     listMessages(conversationId),
   ]);
   if (!brief) throw new HttpError(409, 'Describe your business first.');
-  const { rules } = await withNotion('frontline.rules_failed', workspaceId, () =>
-    rulesAndStaffFor(workspaceId),
-  );
 
   const ledger = {};
   const data = new CustomerData(
@@ -64,7 +69,17 @@ export async function sendMessage(
     customerKeyOf(ontology, conversation.customerKey),
     ledger,
   );
-  const profile = await readCustomerData(() => data.profile());
+  let rules: TurnContext['rules'];
+  let profile: TurnContext['profile'];
+  try {
+    [{ rules }, profile] = await Promise.all([
+      withNotion('frontline.rules_failed', workspaceId, () => rulesAndStaffFor(workspaceId)),
+      readCustomerData(() => data.profile()),
+    ]);
+  } catch (error) {
+    await data.close();
+    throw error;
+  }
   await addMessage(conversationId, 'customer', text);
 
   const ctx: TurnContext = {
@@ -72,6 +87,7 @@ export async function sendMessage(
     conversationId,
     personaKey: conversation.customerKey,
     customerCode: profile.code,
+    profile,
     ontology,
     summary: brief.summary,
     pack: brief.pack,

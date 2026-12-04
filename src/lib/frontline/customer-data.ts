@@ -2,7 +2,11 @@ import { HttpError } from '@/lib/api/http';
 import type { Ledger } from '@/lib/decisions/types';
 import { columnsFor } from '@/lib/engine/read';
 import type { EntityType, Ontology, Relation } from '@/lib/ontology/schema';
-import { withReadOnlyClient } from '@/lib/supabase/client';
+import {
+  openReadOnlySession,
+  withReadOnlyClient,
+  type ReadOnlySession,
+} from '@/lib/supabase/client';
 import type { Persona } from './types';
 
 type Row = Record<string, unknown>;
@@ -30,10 +34,11 @@ export type RecordView = {
  */
 export class CustomerData {
   readonly customerType: EntityType;
+  private session: ReadOnlySession;
 
   constructor(
     private ontology: Ontology,
-    private dbUrl: string,
+    dbUrl: string,
     /** The Customer record's key value (not its display code). */
     private customerKey: string,
     private ledger: Ledger,
@@ -41,6 +46,12 @@ export class CustomerData {
     const type = ontology.types.find((t) => t.role === 'Customer');
     if (!type) throw new HttpError(409, 'Your map has no Customer type.');
     this.customerType = type;
+    this.session = openReadOnlySession(dbUrl);
+  }
+
+  /** Releases the turn's database connection. */
+  close(): Promise<void> {
+    return this.session.close();
   }
 
   /** Types this customer has records of. */
@@ -151,10 +162,7 @@ export class CustomerData {
       where.length ? `where ${where.join(' and ')}` : '',
       `order by ${order} limit ${limit}`,
     ].join(' ');
-    return withReadOnlyClient(this.dbUrl, async (client) => {
-      const result = await client.query<Row>(text, params);
-      return result.rows;
-    });
+    return this.session.query<Row>(text, params);
   }
 
   private view(type: EntityType, row: Row): RecordView {

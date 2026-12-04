@@ -1,7 +1,8 @@
-import { AIMessage } from '@langchain/core/messages';
+import { AIMessage, AIMessageChunk, type BaseMessage } from '@langchain/core/messages';
 import { createAgent, tool } from 'langchain';
 import { z } from 'zod';
 import { platformModel, traced } from '@/lib/agents/model';
+import { HttpError } from '@/lib/api/http';
 import { withRetries } from '@/lib/agents/structured';
 import type { ChatTurn } from '@/lib/onboarding/ontology-types';
 import type { ColumnFlag } from '@/lib/onboarding/supabase-types';
@@ -45,9 +46,13 @@ export type DesignerInput = {
 
 export type DesignerResult = { ontology: Ontology; reply: string; changes: number };
 
+/** Live updates while the designer works: reply text as it is written, and each applied change. */
+export type DesignerEvents = { onText: (text: string) => void; onChange: (note: string) => void };
+
 export async function runDesigner(
   workspaceId: string,
   input: DesignerInput,
+  events: DesignerEvents,
 ): Promise<DesignerResult> {
   let schema: Promise<DiscoveredSchema> | undefined;
   const loadSchema = () => (schema ??= input.loadSchema());
@@ -59,20 +64,49 @@ export async function runDesigner(
     async (signal) => {
       // Every attempt starts again from the saved map.
       const state = { ontology: input.ontology, changes: 0 };
+      let streamed = false;
       const agent = createAgent({
         model: platformModel({ effort: 'low' }),
-        tools: designerTools(state, input.flags, loadSchema),
+        tools: designerTools(state, input.flags, loadSchema, (note) => {
+          streamed = true;
+          events.onChange(note);
+        }),
         systemPrompt: `${INSTRUCTIONS}\n\n${describeMap(input.ontology, input.tables)}`,
       });
       const history = input.chat.slice(-HISTORY_TURNS).map((turn) => ({
         role: turn.role === 'owner' ? ('user' as const) : ('assistant' as const),
         content: turn.text,
       }));
-      const result = await agent.invoke(
-        { messages: [...history, { role: 'user', content: input.message }] },
-        { ...traced('ontology-designer', workspaceId), recursionLimit: 25, signal },
-      );
-      const last = result.messages.at(-1);
+      let messages: BaseMessage[] = [];
+      try {
+        const stream = await agent.stream(
+          { messages: [...history, { role: 'user', content: input.message }] },
+          {
+            ...traced('ontology-designer', workspaceId),
+            recursionLimit: 25,
+            signal,
+            streamMode: ['messages', 'values'],
+          },
+        );
+        for await (const [mode, payload] of stream as AsyncIterable<[string, unknown]>) {
+          if (mode === 'values') {
+            messages = (payload as { messages: BaseMessage[] }).messages;
+            continue;
+          }
+          const [chunk] = payload as [BaseMessage];
+          const text = AIMessageChunk.isInstance(chunk) ? chunk.text : '';
+          if (text) {
+            streamed = true;
+            events.onText(text);
+          }
+        }
+      } catch (error) {
+        // Text already on screen cannot be taken back, so no silent retry after that point.
+        if (streamed)
+          throw new HttpError(502, 'The reply was cut off. Please send your message again.');
+        throw error;
+      }
+      const last = messages.at(-1);
       const reply =
         last && AIMessage.isInstance(last) && last.text.trim()
           ? last.text.trim()
@@ -81,7 +115,7 @@ export async function runDesigner(
             : 'I could not work out what to change. Could you say it another way?';
       return {
         value: { ontology: state.ontology, reply, changes: state.changes },
-        messages: result.messages,
+        messages,
       };
     },
   );
@@ -91,6 +125,7 @@ function designerTools(
   state: { ontology: Ontology; changes: number },
   flags: Record<string, ColumnFlag>,
   loadSchema: () => Promise<DiscoveredSchema>,
+  onChange: (note: string) => void,
 ) {
   // The model may call several tools at once; edits run one after another so none is lost.
   let queue: Promise<unknown> = Promise.resolve();
@@ -102,6 +137,7 @@ function designerTools(
         const result = await change(state.ontology);
         state.ontology = result.ontology;
         state.changes++;
+        onChange(result.note);
         return result.note;
       } catch (error) {
         if (error instanceof edit.EditError) return `Not done: ${error.message}`;

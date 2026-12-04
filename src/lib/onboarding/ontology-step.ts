@@ -1,7 +1,7 @@
 import { HttpError } from '@/lib/api/http';
 import { logger } from '@/lib/logging/logger';
 import { compileForCognee } from '@/lib/ontology/compile-cognee';
-import { runDesigner } from '@/lib/ontology/designer-agent';
+import { runDesigner, type DesignerEvents } from '@/lib/ontology/designer-agent';
 import { suggestOntology } from '@/lib/ontology/draft-agent';
 import { mergeSuggestion } from '@/lib/ontology/merge';
 import type { Ontology } from '@/lib/ontology/schema';
@@ -72,24 +72,38 @@ export async function createOntologyDraft(workspaceId: string): Promise<Ontology
 }
 
 /** One owner message: the designer agent edits the map through its tools, then it is checked. */
-export async function chatOntology(
-  workspaceId: string,
-  message: string,
-): Promise<{ draft: OntologyDraft; reply: string; changed: boolean }> {
+/**
+ * Checks everything up front (so bad requests still get a normal error), then returns the run,
+ * which streams the designer's reply through `events` and saves the map only when it finishes.
+ */
+export async function startOntologyChat(workspaceId: string, message: string) {
   await requireStepReached(workspaceId, 'design_ontology');
   const draft = await getOntologyDraft(workspaceId);
   if (!draft) throw new HttpError(409, 'Create the first draft before chatting.');
   const supabase = await requireSupabase(workspaceId);
-  const flags = flagsOf(supabase.tables);
+  return (events: DesignerEvents) => chatOntology(workspaceId, message, draft, supabase, events);
+}
 
-  const result = await runDesigner(workspaceId, {
-    ontology: draft.ontology,
-    chat: draft.chat,
-    message,
-    tables: supabase.tables,
-    flags,
-    loadSchema: () => readSchema(workspaceId),
-  });
+async function chatOntology(
+  workspaceId: string,
+  message: string,
+  draft: OntologyDraft,
+  supabase: Awaited<ReturnType<typeof requireSupabase>>,
+  events: DesignerEvents,
+): Promise<{ draft: OntologyDraft; reply: string; changed: boolean }> {
+  const flags = flagsOf(supabase.tables);
+  const result = await runDesigner(
+    workspaceId,
+    {
+      ontology: draft.ontology,
+      chat: draft.chat,
+      message,
+      tables: supabase.tables,
+      flags,
+      loadSchema: () => readSchema(workspaceId),
+    },
+    events,
+  );
   const changed = result.changes > 0;
   const now = new Date().toISOString();
   const turns: ChatTurn[] = [

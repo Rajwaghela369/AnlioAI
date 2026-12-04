@@ -27,6 +27,8 @@ export function DesignOntologyStep({ view }: Props) {
   const [errorScope, setErrorScope] = useState<'chat' | 'screen'>('screen');
   const [activeTab, setActiveTab] = useState<'chat' | 'details'>('chat');
   const [updated, setUpdated] = useState(false);
+  const [liveText, setLiveText] = useState('');
+  const [liveNotes, setLiveNotes] = useState<string[]>([]);
 
   const pending = pendingAction !== null;
 
@@ -90,6 +92,8 @@ export function DesignOntologyStep({ view }: Props) {
   async function sendChat(message: string): Promise<boolean> {
     setError('');
     setErrorScope('chat');
+    setLiveText('');
+    setLiveNotes([]);
     setPendingAction('chat');
     try {
       const response = await fetch('/api/onboarding/ontology/chat', {
@@ -103,19 +107,87 @@ export function DesignOntologyStep({ view }: Props) {
         );
         return false;
       }
-      const result = parseChatResponse(await response.json());
-      if (!result) {
+
+      if (!response.body) {
         setError('The designer returned an unexpected response. Try again.');
         return false;
       }
-      setDraft(result.draft);
-      setSelected('');
-      setUpdated(result.changed);
-      return true;
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let completed = false;
+      let streamError = false;
+
+      const processLine = (line: string) => {
+        if (!line.trim()) {
+          return;
+        }
+        let event: unknown;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          return;
+        }
+        if (typeof event !== 'object' || event === null || !('type' in event)) {
+          return;
+        }
+
+        if (event.type === 'text' && 'text' in event && typeof event.text === 'string') {
+          setLiveText((current) => current + event.text);
+          return;
+        }
+        if (event.type === 'change' && 'note' in event && typeof event.note === 'string') {
+          const note = event.note;
+          setLiveNotes((current) => [...current, note]);
+          return;
+        }
+        if (event.type === 'error' && 'error' in event && typeof event.error === 'string') {
+          setError(event.error);
+          streamError = true;
+          return;
+        }
+        if (event.type !== 'done') {
+          return;
+        }
+
+        const result = parseChatResponse(event);
+        if (!result) {
+          setError('The designer returned an unexpected response. Try again.');
+          streamError = true;
+          return;
+        }
+        setDraft(result.draft);
+        setSelected('');
+        setUpdated(result.changed);
+        completed = true;
+      };
+
+      while (!completed && !streamError) {
+        const { done, value } = await reader.read();
+        if (done) {
+          buffer += decoder.decode();
+          break;
+        }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        lines.forEach(processLine);
+      }
+      if (!completed && !streamError) {
+        processLine(buffer);
+      }
+      if (!completed && !streamError) {
+        setError('The reply was cut off. Please send your message again.');
+        streamError = true;
+      }
+      return completed && !streamError;
     } catch {
       setError('We could not reach the designer. Check your connection and try again.');
       return false;
     } finally {
+      setLiveText('');
+      setLiveNotes([]);
       setPendingAction(null);
     }
   }
@@ -208,6 +280,8 @@ export function DesignOntologyStep({ view }: Props) {
                     draft={draft}
                     pending={pending}
                     chatPending={pendingAction === 'chat'}
+                    liveText={liveText}
+                    liveNotes={liveNotes}
                     error={errorScope === 'chat' ? error : undefined}
                     onSend={sendChat}
                   />

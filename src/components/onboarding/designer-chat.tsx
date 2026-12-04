@@ -16,18 +16,28 @@ type Props = {
   draft: OntologyDraft;
   pending: boolean;
   chatPending: boolean;
+  liveText: string;
+  liveNotes: string[];
   error?: string;
   onSend: (message: string) => Promise<boolean>;
 };
 
-export function DesignerChat({ draft, pending, chatPending, error, onSend }: Props) {
+export function DesignerChat({
+  draft,
+  pending,
+  chatPending,
+  liveText,
+  liveNotes,
+  error,
+  onSend,
+}: Props) {
   const [message, setMessage] = useState('');
   const [optimistic, setOptimistic] = useState<ChatTurn | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [draft.chat, optimistic, pending]);
+  }, [draft.chat, liveNotes, liveText, optimistic, pending]);
 
   async function send() {
     const trimmed = message.trim();
@@ -81,9 +91,7 @@ export function DesignerChat({ draft, pending, chatPending, error, onSend }: Pro
           <ChatBubble key={`${turn.at}-${index}`} turn={turn} />
         ))}
         {optimistic ? <ChatBubble turn={optimistic} /> : null}
-        {chatPending ? (
-          <ChatBubble turn={{ role: 'designer', text: 'Designer is working…', at: 'pending' }} />
-        ) : null}
+        {chatPending ? <LiveChatBubble text={liveText} notes={liveNotes} /> : null}
         <div ref={messagesEndRef} />
       </div>
       {error ? (
@@ -110,6 +118,27 @@ export function DesignerChat({ draft, pending, chatPending, error, onSend }: Pro
             Send
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function LiveChatBubble({ text, notes }: { text: string; notes: string[] }) {
+  const hasLiveContent = text.length > 0 || notes.length > 0;
+  return (
+    <div className="flex justify-start">
+      <div className="max-w-[90%] rounded-2xl bg-muted px-3 py-2 text-sm text-foreground">
+        <div className="whitespace-pre-wrap">
+          {hasLiveContent ? text : 'Designer is working…'}
+          {hasLiveContent ? <span className="ml-1 animate-pulse">▌</span> : null}
+        </div>
+        {notes.length ? (
+          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+            {notes.map((note, index) => (
+              <p key={`${note}-${index}`}>{note}</p>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );

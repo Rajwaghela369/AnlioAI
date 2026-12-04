@@ -1,4 +1,5 @@
 import { Brain, Database, FileText, GitBranch, MessageCircle } from 'lucide-react';
+import { Reveal } from './reveal';
 
 const steps = [
   { number: '01', title: 'Connect your data', description: 'Supabase, read-only.', icon: Database },
@@ -44,23 +45,23 @@ export function HowItWorks() {
             important ones.
           </p>
         </div>
-        <div className="mt-12 grid gap-3 md:grid-cols-5">
-          {steps.map(({ number, title, description, icon: Icon }) => (
-            <div
-              key={number}
-              className="rounded-2xl border border-white/10 bg-[#0F1633]/60 p-5 transition hover:border-[#33D8FB]/35"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-widest text-[#33D8FB]">
+        <Reveal className="mt-12" stagger>
+          <div className="relative grid gap-7 md:grid-cols-5 md:gap-5">
+            <div className="absolute bottom-0 left-4 top-0 w-px bg-[#33D8FB]/25 md:bottom-auto md:left-0 md:right-0 md:top-4 md:h-px md:w-auto" />
+            {steps.map(({ number, title, description, icon: Icon }) => (
+              <div key={number} className="relative flex gap-4 md:block md:text-center">
+                <div className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-[#33D8FB] bg-[#151D40] text-xs font-semibold text-[#33D8FB]">
                   {number}
-                </span>
-                <Icon className="size-5 text-slate-400" />
+                </div>
+                <div className="md:pt-5">
+                  <Icon className="hidden size-4 text-[#8deaff] md:mx-auto md:block" />
+                  <h3 className="mt-0 text-base font-semibold text-white md:mt-3">{title}</h3>
+                  <p className="mt-1 text-sm leading-6 text-slate-400">{description}</p>
+                </div>
               </div>
-              <h3 className="mt-8 text-base font-semibold text-white">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Reveal>
       </div>
     </section>
   );

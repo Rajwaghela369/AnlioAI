@@ -1,9 +1,27 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
 export function LandingNav() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 12);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
   return (
-    <header className="relative z-10 border-b border-white/10 bg-[#0F1633]/80 backdrop-blur-md">
+    <header
+      className={`sticky top-0 z-30 border-b transition-colors duration-300 ${
+        scrolled
+          ? 'border-white/10 bg-[#0F1633]/85 backdrop-blur-xl'
+          : 'border-transparent bg-transparent'
+      }`}
+    >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
         <Link className="flex items-center gap-2.5" href="/">
           <Image
@@ -27,10 +45,7 @@ export function LandingNav() {
         </nav>
 
         <div className="flex items-center gap-3 text-sm">
-          <Link
-            className="hidden text-slate-300 transition-colors hover:text-white sm:inline"
-            href="/sign-in"
-          >
+          <Link className="text-slate-300 transition-colors hover:text-white" href="/sign-in">
             Sign in
           </Link>
           <Link

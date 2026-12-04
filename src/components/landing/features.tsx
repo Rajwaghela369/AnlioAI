@@ -1,4 +1,5 @@
 import { Brain, FileText, LockKeyhole, MessageSquare, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Reveal } from './reveal';
 
 const features = [
   {
@@ -50,45 +51,117 @@ export function Features() {
             Helpful by default. Careful where it matters.
           </h2>
         </div>
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(({ title, description, icon: Icon }) => (
-            <article
-              key={title}
-              className="rounded-2xl border border-white/10 bg-[#151D40] p-6 transition hover:-translate-y-0.5 hover:border-[#33D8FB]/40"
-            >
-              <div className="flex size-10 items-center justify-center rounded-xl border border-[#33D8FB]/25 bg-[#33D8FB]/10 text-[#33D8FB]">
-                <Icon className="size-5" />
-              </div>
-              <h3 className="mt-5 text-base font-semibold text-white">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
-            </article>
-          ))}
-        </div>
+        <Reveal className="mt-12" stagger>
+          <div className="grid gap-4 lg:grid-cols-4">
+            <FeatureCard feature={features[0]} className="lg:col-span-2" />
+            <FeatureCard
+              feature={features[1]}
+              className="lg:col-span-2 lg:row-span-2"
+              visual="rules"
+            />
+            <FeatureCard feature={features[2]} className="lg:col-span-2" />
+            <FeatureCard feature={features[3]} className="lg:col-span-2" visual="brief" />
+            <FeatureCard feature={features[4]} />
+            <FeatureCard feature={features[5]} />
+          </div>
+        </Reveal>
 
-        <div className="mt-20 rounded-2xl border border-[#33D8FB]/20 bg-[#151D40] p-7 sm:p-10">
-          <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
-            <div className="max-w-2xl">
-              <h3 className="text-2xl font-semibold tracking-tight text-white">
-                Your back office stays yours.
-              </h3>
-              <p className="mt-3 leading-7 text-slate-400">
-                Anlio AI works inside the Notion page you share: Requests, Decisions, Staff &amp;
-                Roles and Decision Rules. Your team keeps working where they already work.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2 lg:max-w-xs lg:justify-end">
-              {['Requests', 'Decisions', 'Staff & Roles', 'Decision Rules'].map((name) => (
-                <span
-                  key={name}
-                  className="rounded-full border border-[#33D8FB]/35 px-3 py-1.5 text-xs font-medium text-[#8deaff]"
-                >
-                  {name}
-                </span>
-              ))}
+        <Reveal className="mt-20">
+          <div className="rounded-2xl border border-[#33D8FB]/20 bg-[#151D40] p-7 sm:p-10">
+            <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+              <div className="max-w-2xl">
+                <h3 className="text-2xl font-semibold tracking-tight text-white">
+                  Your back office stays yours.
+                </h3>
+                <p className="mt-3 leading-7 text-slate-400">
+                  Anlio AI works inside the Notion page you share: Requests, Decisions, Staff &amp;
+                  Roles and Decision Rules. Your team keeps working where they already work.
+                </p>
+              </div>
+              <div className="relative flex flex-col gap-2 pl-8 lg:min-w-72">
+                <div className="lp-office-line absolute bottom-7 left-2 top-7 w-px" />
+                <div className="mb-1 flex items-center gap-2 text-xs font-medium text-[#8deaff]">
+                  <span className="flex size-5 items-center justify-center rounded-md bg-[#33D8FB] text-[10px] font-bold text-[#0F1633]">
+                    A
+                  </span>
+                  Anlio AI
+                </div>
+                {['Requests', 'Decisions', 'Staff & Roles', 'Decision Rules'].map((name, index) => (
+                  <div
+                    key={name}
+                    className="relative flex items-center gap-3 rounded-lg border border-white/10 bg-[#0F1633] px-3 py-2 text-xs text-slate-300 shadow-lg shadow-[#05091c]/20"
+                  >
+                    <span className="absolute -left-[1.65rem] size-2 rounded-full bg-[#33D8FB] shadow-[0_0_10px_rgba(51,216,251,0.5)]" />
+                    <span className="flex size-5 items-center justify-center rounded bg-[#33D8FB]/10 text-[10px] text-[#8deaff]">
+                      {index + 1}
+                    </span>
+                    {name}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
+  );
+}
+
+type FeatureCardProps = {
+  feature: (typeof features)[number];
+  className?: string;
+  visual?: 'brief' | 'rules';
+};
+
+function FeatureCard({ feature, className = '', visual }: FeatureCardProps) {
+  const { title, description, icon: Icon } = feature;
+
+  return (
+    <article
+      className={`${className} rounded-2xl border border-[#33D8FB]/15 bg-gradient-to-br from-[#33D8FB]/[0.06] to-[#151D40] p-6 transition hover:-translate-y-0.5 hover:border-[#33D8FB]/45 hover:shadow-[0_12px_35px_rgba(51,216,251,0.08)]`}
+    >
+      <div className="flex size-10 items-center justify-center rounded-xl border border-[#33D8FB]/25 bg-[#33D8FB]/10 text-[#33D8FB]">
+        <Icon className="size-5" />
+      </div>
+      <h3 className="mt-5 text-base font-semibold text-white">{title}</h3>
+      <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">{description}</p>
+      {visual === 'brief' && <CaseBrief />}
+      {visual === 'rules' && <RulesList />}
+    </article>
+  );
+}
+
+function CaseBrief() {
+  return (
+    <div className="mt-6 rounded-xl border border-white/10 bg-[#0F1633]/80 p-4">
+      <p className="text-xs font-semibold text-white">Case brief</p>
+      <div className="mt-3 space-y-2 font-mono text-[10px] leading-4 text-slate-400">
+        <p>A-1042 · submitted 2026-09-10</p>
+        <p>Rule: Refunds only before the first application</p>
+        <p>Next step: check the rule</p>
+      </div>
+    </div>
+  );
+}
+
+function RulesList() {
+  return (
+    <div className="mt-6 space-y-2">
+      {[
+        'Refunds need a staff review.',
+        'Use the customer’s own records.',
+        'Escalate exceptions to a manager.',
+      ].map((rule) => (
+        <div
+          key={rule}
+          className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-[#0F1633]/70 px-3 py-2.5 text-xs leading-5 text-slate-300"
+        >
+          <span>{rule}</span>
+          <span className="shrink-0 rounded-full bg-[#33D8FB]/10 px-2 py-0.5 text-[10px] text-[#8deaff]">
+            Active
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

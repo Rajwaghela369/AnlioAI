@@ -4,8 +4,9 @@ import Link from 'next/link';
 export function CallToAction() {
   return (
     <section className="px-5 py-20 sm:px-8 sm:py-28">
-      <div className="relative mx-auto max-w-4xl overflow-hidden rounded-3xl border border-[#33D8FB]/25 bg-[#151D40] px-6 py-14 text-center sm:px-12">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(51,216,251,0.16),transparent_60%)]" />
+      <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#33D8FB]/25 bg-[#151D40] px-6 py-14 text-center sm:px-12">
+        <div className="lp-grid absolute inset-0" />
+        <div className="lp-glow absolute left-1/2 top-0 size-80 -translate-x-1/2 rounded-full bg-[#33D8FB]/15 blur-3xl" />
         <div className="relative">
           <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Ready to try it on your own data?

@@ -5,15 +5,19 @@ import { ChatPreview } from './chat-preview';
 export function Hero() {
   return (
     <section className="relative">
-      <div className="absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(ellipse_at_68%_25%,rgba(51,216,251,0.18),transparent_48%)]" />
+      <div className="lp-grid absolute inset-x-0 top-0 h-[680px]" />
+      <div className="lp-glow absolute right-[10%] top-16 size-[28rem] rounded-full bg-[#33D8FB]/10 blur-3xl" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-20 sm:px-8 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-32">
         <div>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#33D8FB]/25 bg-[#33D8FB]/8 px-3 py-1.5 text-xs font-medium text-[#8deaff]">
             <span className="size-1.5 rounded-full bg-[#33D8FB]" />
             Support that knows your business
           </div>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">
-            An AI support agent built from your own data
+          <h1 className="max-w-3xl text-4xl font-semibold leading-[1.06] tracking-[-0.05em] text-white sm:text-6xl lg:text-7xl">
+            An AI support agent built from{' '}
+            <span className="bg-gradient-to-r from-[#33D8FB] to-white bg-clip-text text-transparent">
+              your own data
+            </span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
             Anlio AI reads your database, learns your business, and answers customers in your tone.

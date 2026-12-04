@@ -1,0 +1,202 @@
+/* Landing page styles; plain CSS (this project builds .css with Tailwind, not as CSS modules). */
+.lp-js [data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.lp-js [data-reveal].lp-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 650ms ease,
+    transform 650ms ease;
+}
+
+.lp-js [data-reveal-stagger] > * > * {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > * {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 600ms ease,
+    transform 600ms ease;
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > *:nth-child(2) {
+  transition-delay: 80ms;
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > *:nth-child(3) {
+  transition-delay: 160ms;
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > *:nth-child(4) {
+  transition-delay: 240ms;
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > *:nth-child(5) {
+  transition-delay: 320ms;
+}
+
+.lp-js [data-reveal-stagger].lp-visible > * > *:nth-child(6) {
+  transition-delay: 400ms;
+}
+
+.lp-grid {
+  background-image:
+    linear-gradient(rgba(51, 216, 251, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 68% 28%, black 0%, transparent 72%);
+}
+
+.lp-glow {
+  animation: lp-breathe 8s ease-in-out infinite;
+}
+
+.lp-chat-customer,
+.lp-chat-typing,
+.lp-chat-agent,
+.lp-chat-chip,
+.lp-chat-notion {
+  opacity: 0;
+  animation-fill-mode: forwards;
+  animation-timing-function: ease-out;
+}
+
+.lp-chat-customer {
+  animation: lp-chat-in 450ms 350ms forwards;
+}
+
+.lp-chat-typing {
+  animation: lp-typing 900ms 950ms forwards;
+}
+
+.lp-chat-agent {
+  animation: lp-chat-in 500ms 1.95s forwards;
+}
+
+.lp-chat-chip {
+  animation: lp-pop 450ms 2.75s forwards;
+}
+
+.lp-chat-notion {
+  animation: lp-chat-in 500ms 3.25s forwards;
+}
+
+.lp-flow-line {
+  background: linear-gradient(90deg, rgba(51, 216, 251, 0.6), rgba(51, 216, 251, 0.25));
+}
+
+.lp-flow-dot {
+  animation: lp-travel 6s ease-in-out infinite;
+}
+
+.lp-office-line {
+  background: linear-gradient(90deg, rgba(51, 216, 251, 0.55), rgba(51, 216, 251, 0.08));
+}
+
+@keyframes lp-breathe {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes lp-chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lp-typing {
+  0%,
+  12% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes lp-travel {
+  0%,
+  8% {
+    left: 10%;
+  }
+  92%,
+  100% {
+    left: 90%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-js [data-reveal],
+  .lp-js [data-reveal-stagger] > * > * {
+    opacity: 1;
+    transform: none;
+  }
+
+  .lp-glow,
+  .lp-chat-customer,
+  .lp-chat-typing,
+  .lp-chat-agent,
+  .lp-chat-chip,
+  .lp-chat-notion,
+  .lp-flow-dot {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .lp-chat-typing,
+  .lp-flow-dot {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-grid {
+    mask-image: radial-gradient(ellipse at 50% 20%, black 0%, transparent 70%);
+  }
+
+  .lp-flow-line {
+    background: linear-gradient(rgba(51, 216, 251, 0.35), rgba(51, 216, 251, 0.1));
+  }
+
+  @keyframes lp-travel {
+    0%,
+    8% {
+      top: 0%;
+    }
+    92%,
+    100% {
+      top: 100%;
+    }
+  }
+}

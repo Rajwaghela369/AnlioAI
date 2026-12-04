@@ -1,17 +1,34 @@
-import { addTexts, cognify, waitForCognify } from '@/lib/cognee/client';
+import {
+  addTexts,
+  cognify,
+  deleteOntology,
+  uploadOntology,
+  waitForCognify,
+} from '@/lib/cognee/client';
 import { brainFor } from '@/lib/cognee/connection';
 import { getDb } from '@/lib/db/client';
 import { logger } from '@/lib/logging/logger';
+import { compileForCognee } from '@/lib/ontology/compile-cognee';
 import { ontologySchema, type Ontology } from '@/lib/ontology/schema';
 import { readOnlyUrlFor, withReadOnlyClient } from '@/lib/supabase/client';
 import { registerResource, requireUsableWorkspace } from '@/lib/workspace/service';
 import { datasetNameFor } from './dataset';
-import { readRecords } from './read';
+import { readRecords, type RecordsByType } from './read';
 import { renderDocuments, type MemoryDocument } from './render';
 
 const BATCH = 25;
+const BUILD_LIMIT_MS = 15 * 60_000;
 
-export type SyncResult = { documents: number; added: number; unchanged: number };
+export type SyncResult = {
+  documents: number;
+  added: number;
+  unchanged: number;
+  /** The records read this run, for example questions; not stored. */
+  records: RecordsByType;
+};
+
+/** Key of the business's ontology file in their Cognee. */
+export const ontologyKeyFor = (workspaceId: string) => `anlio-${workspaceId}`;
 
 export async function latestOntology(workspaceId: string): Promise<Ontology> {
   const row = await getDb().workspaceOntology.findFirst({
@@ -23,7 +40,10 @@ export async function latestOntology(workspaceId: string): Promise<Ontology> {
 }
 
 /** Reads the client's data through the ontology and adds new or changed records to Cognee. */
-export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
+export async function syncWorkspace(
+  workspaceId: string,
+  onProgress?: (added: number, pending: number) => Promise<void>,
+): Promise<SyncResult> {
   await requireUsableWorkspace(workspaceId);
   const ontology = await latestOntology(workspaceId);
   const dataset = datasetNameFor(workspaceId);
@@ -42,6 +62,8 @@ export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
   const pending = docs.filter((d) => known.get(d.recordKey) !== d.hash);
 
   if (pending.length > 0) await registerResource(workspaceId, 'cognee_dataset', dataset);
+  let added = 0;
+  await onProgress?.(added, pending.length);
 
   for (const group of groupByNodeSet(pending)) {
     for (let i = 0; i < group.length; i += BATCH) {
@@ -52,23 +74,40 @@ export async function syncWorkspace(workspaceId: string): Promise<SyncResult> {
         nodeSet: batch[0].nodeSet,
       });
       await saveIndex(workspaceId, ontology.version, batch, dataIds);
+      added += batch.length;
+      await onProgress?.(added, pending.length);
     }
   }
 
-  const result = {
+  const counts = {
     documents: docs.length,
     added: pending.length,
     unchanged: docs.length - pending.length,
   };
-  logger.info('engine.synced', { workspace_id: workspaceId, ...result });
-  return result;
+  logger.info('engine.synced', { workspace_id: workspaceId, ...counts });
+  return { ...counts, records };
 }
 
-/** Builds the graph over what was added. Long running. */
+/** Builds the graph over what was added, with the owner's ontology file and extraction prompt. Long running. */
 export async function buildBrain(workspaceId: string): Promise<void> {
   const brain = await brainFor(workspaceId);
-  const { datasetId } = await cognify(brain, { dataset: datasetNameFor(workspaceId) });
-  await waitForCognify(brain, datasetId);
+  const compiled = compileForCognee(await latestOntology(workspaceId));
+  const key = ontologyKeyFor(workspaceId);
+
+  await deleteOntology(brain, key);
+  await registerResource(workspaceId, 'cognee_ontology', key);
+  await uploadOntology(brain, {
+    key,
+    turtle: compiled.ontologyTurtle,
+    description: 'Anlio ontology',
+  });
+
+  const { datasetId } = await cognify(brain, {
+    dataset: datasetNameFor(workspaceId),
+    ontologyKeys: [key],
+    customPrompt: compiled.extractionPrompt,
+  });
+  await waitForCognify(brain, datasetId, { timeoutMs: BUILD_LIMIT_MS, intervalMs: 5_000 });
   logger.info('engine.brain_built', { workspace_id: workspaceId });
 }
 

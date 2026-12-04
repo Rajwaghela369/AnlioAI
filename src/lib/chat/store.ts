@@ -11,6 +11,7 @@ export type TurnEvent = {
   tools?: Prisma.InputJsonValue;
   decision?: Prisma.InputJsonValue;
   requestPageId?: string;
+  facts?: Prisma.InputJsonValue;
 };
 
 export async function startConversation(workspaceId: string, customerKey: string) {
@@ -39,16 +40,18 @@ export async function listMessages(conversationId: string, afterId?: string) {
   return rows.map(toMessage);
 }
 
-export async function recordEvent(conversationId: string, event: TurnEvent) {
-  await getDb().agentEvent.create({
+export async function recordEvent(conversationId: string, event: TurnEvent): Promise<bigint> {
+  const row = await getDb().agentEvent.create({
     data: {
       conversationId,
       route: event.route,
       tools: event.tools ?? [],
       decision: event.decision,
       requestPageId: event.requestPageId,
+      facts: event.facts,
     },
   });
+  return row.id;
 }
 
 function toMessage(row: { id: bigint; role: string; text: string; createdAt: Date }): ChatMessage {

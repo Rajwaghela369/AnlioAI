@@ -9,6 +9,7 @@ import { makesPromise } from '@/lib/decisions/promise';
 import type { TurnContext } from './context';
 import { systemPromptFor } from './prompt';
 import { startRequest } from './requests';
+import { briefInBackground } from '@/lib/backoffice/case-brief';
 import { routeMessage } from './router';
 import { toolsFor } from './tools';
 import type { TurnInspection } from './types';
@@ -163,11 +164,13 @@ async function save(ctx: TurnContext, state: State) {
     requestPageId: ctx.requestPageId,
     rewritten: Boolean(state.rewritten),
   };
-  await recordEvent(ctx.conversationId, {
+  const eventId = await recordEvent(ctx.conversationId, {
     route: ctx.route,
     tools: ctx.tools,
     decision: ctx.decision ?? undefined,
     requestPageId: ctx.requestPageId ?? undefined,
+    facts: ctx.requestPageId ? ctx.ledger : undefined,
   });
+  if (ctx.requestPageId) briefInBackground(ctx.workspaceId, eventId);
   return { result: { message, inspection } };
 }

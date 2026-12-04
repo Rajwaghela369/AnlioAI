@@ -134,6 +134,13 @@ export async function backOfficeFor(workspaceId: string) {
       });
     },
 
+    /** Adds blocks (e.g. the Case Brief) to the body of a request page. */
+    async appendToRequest(pageId: string, blocks: unknown[]): Promise<void> {
+      await notionCall('request.append', () =>
+        notion.blocks.children.append({ block_id: pageId, children: blocks as never }),
+      );
+    },
+
     /** For test requests only; real requests stay in the business's Notion. */
     async removeRequest(pageId: string): Promise<void> {
       await trash(notion, 'page', pageId);

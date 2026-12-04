@@ -64,8 +64,8 @@ model Workspace {
   notionWorkspaceId  String? @map("notion_workspace_id")
 
   /// AES-256-GCM, bound to the workspace ID and field (src/lib/crypto/secrets.ts).
-  supabaseDbUrlEnc Bytes? @map("supabase_db_url_enc")
-  notionTokenEnc   Bytes? @map("notion_token_enc")
+  supabaseDbUrlEnc    Bytes? @map("supabase_db_url_enc")
+  notionTokenEnc      Bytes? @map("notion_token_enc")
   /// The business's own Cognee Cloud: JSON { baseUrl, apiKey }.
   cogneeConnectionEnc Bytes? @map("cognee_connection_enc")
 
@@ -198,13 +198,16 @@ model Message {
 
 /// One per agent turn: what the router, tools and decision did. Read by the inspector and Insights.
 model AgentEvent {
-  id             BigInt   @id @default(autoincrement())
-  conversationId String   @map("conversation_id") @db.Uuid
+  id             BigInt    @id @default(autoincrement())
+  conversationId String    @map("conversation_id") @db.Uuid
   route          Json
-  tools          Json     @default("[]")
+  tools          Json      @default("[]")
   decision       Json?
-  requestPageId  String?  @map("request_page_id")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestPageId  String?   @map("request_page_id")
+  /// Everything the tools read this turn (the ledger), for the Case Brief.
+  facts          Json?
+  briefedAt      DateTime? @map("briefed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 

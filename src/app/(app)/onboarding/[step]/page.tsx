@@ -18,7 +18,12 @@ import { getConnectSupabaseView } from '@/lib/onboarding/supabase-step';
 import { getConnectBrainView } from '@/lib/onboarding/brain-step';
 import { getConnectNotionView } from '@/lib/onboarding/notion-step';
 import { getSetUpBackOfficeView } from '@/lib/onboarding/back-office-step';
-import { isStepId, ONBOARDING_STEPS, stepIndex } from '@/lib/onboarding/steps';
+import {
+  isStepId,
+  ONBOARDING_STEPS,
+  stepIndex,
+  type OnboardingStepId,
+} from '@/lib/onboarding/steps';
 
 // Signed-in page: wait for the session check rather than prerender a shell.
 export const instant = false;
@@ -46,71 +51,62 @@ export default async function OnboardingStepPage({
   const item = ONBOARDING_STEPS.find((candidate) => candidate.id === step)!;
   if (step === 'connect_supabase') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <ConnectSupabaseStep view={await getConnectSupabaseView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'describe_business') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <DescribeBusinessStep view={await getDescribeBusinessView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'connect_brain') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <ConnectBrainStep view={await getConnectBrainView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'connect_notion') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <ConnectNotionStep view={await getConnectNotionView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'set_up_back_office') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <SetUpBackOfficeStep view={await getSetUpBackOfficeView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'design_ontology') {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step} wide>
         <DesignOntologyStep view={await getDesignOntologyView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'review') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <ReviewStep view={await getReviewView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   if (step === 'build') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-        <StepBar current={step} />
+      <StepPage step={step}>
         <BuildStep view={await getBuildView(context.workspaceId)} />
-      </div>
+      </StepPage>
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-10">
-      <StepBar current={step} />
+    <StepPage step={step}>
       <Card className="mx-auto w-full max-w-2xl">
         <CardHeader className="gap-2">
           <CardTitle className="text-2xl">{item.label}</CardTitle>
@@ -125,6 +121,24 @@ export default async function OnboardingStepPage({
           </div>
         </CardContent>
       </Card>
+    </StepPage>
+  );
+}
+
+/** The step bar spans the full page width so all steps fit on one line. */
+function StepPage({
+  step,
+  wide = false,
+  children,
+}: {
+  step: OnboardingStepId;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col gap-10 px-6 py-10">
+      <StepBar current={step} />
+      <div className={`mx-auto w-full ${wide ? 'max-w-6xl' : 'max-w-5xl'}`}>{children}</div>
     </div>
   );
 }

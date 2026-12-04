@@ -47,7 +47,7 @@ function isDraft(value: unknown): value is BuildDraft {
 }
 
 function elapsed(startedAt: string | undefined, now: number) {
-  if (!startedAt) return '0s';
+  if (!startedAt || now === 0) return '0s';
   const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
   const minutes = Math.floor(seconds / 60);
   return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
@@ -62,8 +62,10 @@ export function BuildStep({ view }: Props) {
   const [asking, setAsking] = useState(false);
   const [goingLive, setGoingLive] = useState(false);
 
+  const building = !draft || draft.status === 'building';
+
   useEffect(() => {
-    if (!draft || draft.status === 'building') {
+    if (building) {
       let active = true;
       const poll = async () => {
         try {
@@ -86,13 +88,16 @@ export function BuildStep({ view }: Props) {
         window.clearInterval(interval);
       };
     }
-  }, [draft]);
+  }, [building]);
 
+  // Depends on `building`, not `draft`: each poll replaces draft and would reset the timer.
   useEffect(() => {
-    if (!draft || draft.status !== 'building') return;
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    if (!building) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 1000);
     return () => window.clearInterval(interval);
-  }, [draft]);
+  }, [building]);
 
   async function retry() {
     setError('');

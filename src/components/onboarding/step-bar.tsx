@@ -7,14 +7,14 @@ export function StepBar({ current }: { current: OnboardingStepId }) {
   const currentIndex = stepIndex(current);
   return (
     <nav aria-label="Onboarding progress">
-      <ol className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <ol className="flex w-full items-center gap-2">
         {ONBOARDING_STEPS.map((step, index) => {
           const done = index < currentIndex;
           const content = (
             <>
               <span
                 className={cn(
-                  'flex size-7 items-center justify-center rounded-full border text-xs font-medium',
+                  'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium',
                   done && 'border-primary bg-primary text-primary-foreground',
                   index === currentIndex && 'border-primary',
                   index > currentIndex && 'text-muted-foreground',
@@ -24,7 +24,7 @@ export function StepBar({ current }: { current: OnboardingStepId }) {
               </span>
               <span
                 className={cn(
-                  'text-xs',
+                  'whitespace-nowrap text-xs',
                   index === currentIndex ? 'font-medium' : 'text-muted-foreground',
                 )}
               >
@@ -33,19 +33,19 @@ export function StepBar({ current }: { current: OnboardingStepId }) {
             </>
           );
           return (
-            <li className="flex items-center gap-2" key={step.id}>
+            <li className="flex flex-1 items-center gap-2 last:flex-none" key={step.id}>
               {done ? (
                 <Link
-                  className="flex items-center gap-2 hover:underline"
+                  className="flex shrink-0 items-center gap-1.5 hover:underline"
                   href={`/onboarding/${step.id}`}
                 >
                   {content}
                 </Link>
               ) : (
-                <span className="flex items-center gap-2">{content}</span>
+                <span className="flex shrink-0 items-center gap-1.5">{content}</span>
               )}
               {index < ONBOARDING_STEPS.length - 1 ? (
-                <span className="mx-1 h-px w-4 bg-border sm:w-8" />
+                <span className="h-px min-w-3 flex-1 bg-border" />
               ) : null}
             </li>
           );

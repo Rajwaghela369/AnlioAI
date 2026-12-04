@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 3a parts 1–2 built; Raj tries Business home. Next: part 3, the front-line agent.
+**Now:** Phase 3a parts 1–3 built (front-line agent backend). Next: part 4, the chat screen.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -237,7 +237,7 @@ Neon Auth (part 1).
 | --- | --- | --- |
 | 1 | Chat tables in Neon | **built** |
 | 2 | Rules from Notion, rule agent, `verify()`, Priority | **built**, to be tried by Raj |
-| 3 | Front-line agent (LangGraph: route → respond → check → save) | open |
+| 3 | Front-line agent (LangGraph: route → respond → check → save) | **built** (backend + routes) |
 | 4 | Customer chat screen, persona picker, decision inspector | open |
 | 5 | Human requests and Case Brief | open |
 | 6 | Request loop (worker) | open |
@@ -349,3 +349,4 @@ Neon Auth (part 1).
 | 2026-12-04 | Preview removed: onboarding builds the complete brain once, after Review. Part 7 built: Review and approve, Build (incremental sync + cognify with the owner's ontology, progress, retry), streamed "Ask your brain", Go live. Designer chat reply streamed. Tested on 40 NordHaus records (built in 49 s), then cleaned up. |
 | 2026-12-04 | Phase 2 done: the consultancy onboarded end to end by Raj (Review → build 298 records → ask → Go live → business home). |
 | 2026-12-04 | Phase 3a parts 1–2: chat tables (conversations, messages, agent_events); decisions read rules and staff live from Notion, a rule agent proposes and `verify()` checks it (floor: a person always handles actions); Priority field; Business home lists the rules. Tested on Raj's 15 rules (read only) and a throwaway Requests database. |
+| 2026-12-04 | Phase 3a part 3: front-line agent as a LangGraph graph (route → hand over or respond with tools → promise check → save), custom tools on Supabase (scoped to the persona, normal fields, links as codes), the brain (recall scoped to the customer: checked that another student's data is not returned), Notion (own requests, start_request through the decision path). Tested on 6 turns as S-0007; test requests trashed. First reply on lookups takes 9–18 s (to speed up later). |

@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 2 parts 0–5 built; Raj is trying the preview.
+**Now:** Phase 2 onboarding built end to end (parts 0–7, preview removed); Raj is trying it.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -167,9 +167,9 @@ the backend while Codex builds the screen → connect, click through once, commi
 | 2 | Connect Supabase | **built**, to be tried by Raj |
 | 3 | Describe the business | **built**, to be tried by Raj |
 | 4 | Ontology Designer | **built**: 4a and 4b tried by Raj; 4c Cognee compile built (used and judged in part 5) |
-| 5 | Preview the brain | open |
-| 6 | Notion and back office | open |
-| 7 | Review, build, ready | open |
+| 5 | Preview the brain | **removed** 2026-12-04 (one complete build instead) |
+| 6 | Notion and back office | **built**, to be tried by Raj |
+| 7 | Review, build, ready | **built**, to be tried by Raj |
 
 ### Part 0 — Base and demo data
 - [x] shadcn/ui set up; app layout; onboarding shell with the step bar (`src/app/(app)`, `src/components/onboarding/step-bar.tsx`)
@@ -204,7 +204,7 @@ the backend while Codex builds the screen → connect, click through once, commi
 ### Part 4½ — Connect your brain
 - [x] Each business connects its own Cognee Cloud (URL + API key; `https://….cognee.ai` only). Checked by listing datasets and a tiny ontology upload/delete (no AI credits); stored encrypted (`cognee_connection`). Every Cognee call takes a connection from `brainFor(workspaceId)`; the deletion job deletes our datasets in their tenant before wiping keys. Server `COGNEE_*` vars are optional (check:infra only); `COGNEE_TENANT_ID` is gone
 
-### Part 5 — Preview the brain
+### Part 5 — Preview the brain (removed 2026-12-04; kept for history)
 - [x] ~25 connected sample records (3 customers, their records, what they point to; `engine/read.ts` readSample) into one temporary dataset built with the owner's map (ontology file + extraction prompt); dataset and ontology registered as resources (new kind `cognee_ontology`). Built after the response with `after()`; the screen polls
 - [x] "Ask your brain": questions to the test brain, example questions from the sample. (The default-extraction comparison was dropped on 2026-12-03: the map is always used.)
 - [x] Test dataset and ontology deleted on Continue (best effort; leftovers stay registered for workspace deletion)
@@ -216,17 +216,18 @@ the backend while Codex builds the screen → connect, click through once, commi
 - [x] Create from template, or map existing databases: one small AI call suggests, code checks every pick, the owner confirms with dropdowns; missing fields and status values are added only when ticked; never renamed or deleted. "Change setup" trashes only what we created
 - [x] Staff & Roles filled in by the owner and written straight to Notion (Neon keeps counts and row IDs only); kept rule sentences written to Decision Rules; saving again replaces the rows
 - [x] Back-office adapter (`backOfficeFor`): create/read/remove a request, re-checks the mapping on every write
-- [x] Preview answers and example questions are cleared when leaving Preview the brain (they quote records)
 
 ### Part 7 — Review, build, ready
-- [ ] Review screen: ontology, back-office mapping, rules, business pack; approve
-- [ ] Build in the worker with progress (sync + cognify), ontology v1 saved
-- [ ] A test request written through the adapter, then removed
-- [ ] Ready screen; workspace becomes `active`
-- [ ] Exit check: onboard NordHaus and the consultancy through the UI; ask each brain one question (small data)
+- [x] Review screen (`review-step.ts`): connections, map, back office, business pack, record count; approval blocked while a step is missing or the map is invalid
+- [x] Approve saves the map as a `WorkspaceOntology` version (new only if changed) and starts the build with `after()`
+- [x] Build (`build-step.ts`): incremental sync with progress, then cognify with the owner's ontology file and prompt; plain errors; retry skips records already added; a build stuck > 25 min counts as failed
+- [x] Ask your brain: the real brain's answer streamed (Cognee recall `stream: true`); questions and answers not stored
+- [x] Go live: example questions cleared, workspace `active`, on to `/home`
+- [x] Designer chat reply streamed (NDJSON: text, change, done, error)
+- [ ] Exit check: Raj onboards the consultancy through the UI and asks the brain (small data)
 
 **Needed from you along the way:** the second Supabase project (part 0), enabling
-Neon Auth (part 1), a public Notion integration for OAuth (part 6).
+Neon Auth (part 1).
 
 ---
 
@@ -332,3 +333,4 @@ Neon Auth (part 1), a public Notion integration for OAuth (part 6).
 | 2026-12-03 | Own Cognee per business: new step Connect your brain, per-workspace Cognee connection, deletion order cognee → keys. Our Cognee tenant wiped (NordHaus brain and default_dataset; NordHaus memory index cleared). |
 | 2026-12-03 | Part 6a: Connect Notion with the business's own internal integration and one shared page; new step Set up back office; Notion OAuth settings and the revoke deletion step removed. |
 | 2026-12-03 | Part 6 complete: Set up back office (discover, create or map with AI suggestion + owner check, staff and rules to Notion, adapter). Tested on throwaway Notion pages, then trashed. |
+| 2026-12-04 | Preview removed: onboarding builds the complete brain once, after Review. Part 7 built: Review and approve, Build (incremental sync + cognify with the owner's ontology, progress, retry), streamed "Ask your brain", Go live. Designer chat reply streamed. Tested on 40 NordHaus records (built in 49 s), then cleaned up. |

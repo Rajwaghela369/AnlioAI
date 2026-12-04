@@ -313,8 +313,8 @@ from the Supabase demo data.
 ### Phase 2: Onboarding Agent (backend and frontend)
 
 Flow: **Sign up / log in → Connect Supabase → Describe business → Design
-ontology → Connect your brain (own Cognee Cloud) → Preview brain → Connect Notion (own integration) → Set up back office → Review and
-approve → Build brain → Ready.** State is saved in Neon so onboarding resumes
+ontology → Connect your brain (own Cognee Cloud) → Connect Notion (own integration) → Set up back office → Review and
+approve → Build (complete brain, ask it, go live).** State is saved in Neon so onboarding resumes
 after a refresh.
 
 - Neon Auth login.
@@ -325,14 +325,15 @@ after a refresh.
   diagram, explanations per suggestion, undo; validation in code, and
   **compiled for Cognee** (ontology file + extraction prompt), always used
   for the brain.
-- Preview: ~20 records into a temporary dataset built with the map; "Ask your brain"; the dataset
-  is registered and deleted afterwards.
+- No preview: the brain is built once, completely, after Review, so no AI credits go into test brains.
 - Notion: the business's own internal integration (secret + one shared page,
   stored encrypted), discovery inside that page, back-office contract created or mapped, Staff & Roles, rules written to Decision Rules.
 - **Review and approve:** ontology, back-office mapping, rule sentences and
   business pack on one screen before anything is built.
-- Build: full sync in the worker with progress; ontology v1; a test request
-  through the adapter.
+- Build: all records synced (incremental, content hash per record) and the graph built with the
+  owner's ontology, in the background with progress; the owner asks the real brain a few
+  questions (streamed) and goes live. Later Notion edits are read live by the agents; data
+  changes are picked up by the incremental sync. No settings page in the MVP.
 - **Consultancy demo data:** a second EU Supabase with its seed, and an existing
   "Support Tickets" database in Notion to be mapped.
 

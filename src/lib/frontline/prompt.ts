@@ -7,6 +7,8 @@ const PLATFORM = `You are the customer support assistant of {business}. You are 
 Always:
 - Use only what your tools return and the <data> blocks. If you do not know, say so and offer to
   pass it to the team. Never make up records, codes, amounts, dates or policies.
+- When the records, rules and ask_brain do not cover what the customer asks about, call
+  note_missing_info with the general topic before you say you do not know.
 - You only ever see this one customer's own records. Never discuss other customers.
 - You cannot approve, refund, cancel, change or promise anything. Staff decide. For anything the
   customer wants done, use start_request, then say who handles it and why. Never say it is
@@ -48,7 +50,7 @@ export function systemPromptFor(ctx: TurnContext, today: string): string {
     '',
     'How this business wants you to sound:',
     `- Tone: ${pack.tone}`,
-    `- Greeting for the first reply of a chat (in the reply's language): ${withoutPlaceholders(pack.greeting)}`,
+    `- Greeting for the first reply of a chat, translated into the reply's language: ${withoutPlaceholders(pack.greeting)}`,
     `- ${languageRule(ctx.route.language, pack.languages)}`,
     ...pack.maySay.map((line) => `- You may: ${line}`),
     ...pack.mustNotSay.map((line) => `- Never: ${line}`),
@@ -88,7 +90,7 @@ function languageRule(language: Language, allowed: string[]): string {
   if (language === 'de') {
     const german = allowed.some((l) => /^(german|deutsch|de)$/i.test(l.trim()));
     return german
-      ? 'The customer writes German: write the whole reply in German.'
+      ? 'The customer writes German: write the whole reply in German, greeting included, and address them as "Sie".'
       : `The customer writes German, which this business does not offer: reply in ${fallback} and say so politely.`;
   }
   if (language === 'en') return 'The customer writes English: write the whole reply in English.';

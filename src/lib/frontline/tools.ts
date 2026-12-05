@@ -9,18 +9,27 @@ import { logger } from '@/lib/logging/logger';
 import type { TurnContext } from './context';
 import type { RecordView } from './customer-data';
 import { myRequests, startRequest } from './requests';
+import { noteMissingInfo } from './signals';
 import type { CaseType } from './types';
 
 const MAX_BRAIN_CHARS = 1500;
 
 /** The tools a case type may use. Only request cases can act, and only through start_request. */
-const ACT = ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain', 'start_request'];
+const ACT = [
+  'my_profile',
+  'my_records',
+  'record',
+  'my_requests',
+  'ask_brain',
+  'start_request',
+  'note_missing_info',
+];
 
 const ALLOWED: Record<CaseType, string[]> = {
-  inform: ['my_profile', 'record', 'ask_brain'],
-  qualify: ['my_profile', 'my_records', 'record', 'ask_brain'],
+  inform: ['my_profile', 'record', 'ask_brain', 'note_missing_info'],
+  qualify: ['my_profile', 'my_records', 'record', 'ask_brain', 'note_missing_info'],
   schedule: ACT,
-  status: ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain'],
+  status: ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain', 'note_missing_info'],
   request: ACT,
   problem: ACT,
   hand_over: ['my_profile', 'start_request'],
@@ -88,6 +97,29 @@ export function toolsFor(ctx: TurnContext) {
           reference: z.string().nullable().describe('the record code it is about, if any'),
           summary: z.string().min(3).max(400).describe("the customer's request in their words"),
           wantsPerson: z.boolean().describe('the customer asked for a person'),
+        }),
+      },
+    ),
+    tool(
+      ({ topic }) =>
+        run(ctx, 'note_missing_info', async () => {
+          await noteMissingInfo(ctx, topic);
+          return {
+            text: 'Recorded internally; do not mention this note to the customer. Say you do not have this information, and that they can ask for a person if they want help with it.',
+          };
+        }),
+      {
+        name: 'note_missing_info',
+        description:
+          "Note that the business's records, rules and knowledge do not cover what the customer asked, so the team can add it.",
+        schema: z.object({
+          topic: z
+            .string()
+            .min(3)
+            .max(40)
+            .describe(
+              'the general subject in 1-3 English words, no names or personal data, e.g. "scholarships"',
+            ),
         }),
       },
     ),

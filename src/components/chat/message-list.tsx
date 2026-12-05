@@ -1,15 +1,26 @@
-import type { ChatMessage } from '@/lib/chat/store';
+import type { ChatMessage, Rating } from '@/lib/chat/store';
+import { FeedbackButtons } from './feedback-buttons';
 import { cn } from 'cn';
 
 type Props = {
+  conversationId: string;
   messages: ChatMessage[];
+  onRated: (id: string, rating: Rating) => void;
   liveText: string | null;
   thinking: boolean;
   selectedId: string | null;
   onSelectAgent: (id: string) => void;
 };
 
-export function MessageList({ messages, liveText, thinking, selectedId, onSelectAgent }: Props) {
+export function MessageList({
+  conversationId,
+  messages,
+  onRated,
+  liveText,
+  thinking,
+  selectedId,
+  onSelectAgent,
+}: Props) {
   return (
     <div className="min-h-96 space-y-4 rounded-xl border bg-muted/20 p-5">
       {messages.length === 0 && liveText === null ? (
@@ -19,7 +30,7 @@ export function MessageList({ messages, liveText, thinking, selectedId, onSelect
       ) : null}
       {messages.map((message) => (
         <div
-          className={cn('flex', message.role === 'customer' ? 'justify-end' : 'justify-start')}
+          className={cn('flex flex-col', message.role === 'customer' ? 'items-end' : 'items-start')}
           key={message.id}
         >
           <button
@@ -47,6 +58,14 @@ export function MessageList({ messages, liveText, thinking, selectedId, onSelect
             ) : null}
             {message.text}
           </button>
+          {message.role === 'agent' ? (
+            <FeedbackButtons
+              conversationId={conversationId}
+              messageId={message.id}
+              onRated={(rating) => onRated(message.id, rating)}
+              rating={message.feedback}
+            />
+          ) : null}
         </div>
       ))}
       {liveText !== null ? (

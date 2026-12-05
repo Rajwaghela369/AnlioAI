@@ -145,7 +145,9 @@ function reportBlocks(stats: WeekStats, insight: Insight) {
     `${stats.requestsClosed} requests closed${hours === null ? '' : `, median ${hours} hours to close`}; ${stats.requestsOpen} still open`,
     `${stats.safetyDefaults} decisions fell back to the safety default (no rule matched)`,
     `${stats.toolFailures} lookups failed`,
+    `Customer feedback: ${stats.thumbsUp} 👍, ${stats.thumbsDown} 👎${reasonsText(stats.downReasons)}`,
   ];
+  const missing = stats.missingInfo.map((m) => `${m.topic} (${m.count}×)`);
   const rules = stats.rulesUsed.map((r) => `${r.text} (${r.count}×)`);
 
   return [
@@ -153,6 +155,9 @@ function reportBlocks(stats: WeekStats, insight: Insight) {
     heading('The week at a glance'),
     ...glance.map(bullet),
     ...(rules.length ? [heading('Rules that decided requests'), ...rules.map(bullet)] : []),
+    ...(missing.length
+      ? [heading('Questions the agent could not answer'), ...missing.map(bullet)]
+      : []),
     heading('What customers asked about'),
     ...insight.themes
       .slice(0, 5)
@@ -170,3 +175,10 @@ function reportBlocks(stats: WeekStats, insight: Insight) {
 const LABELS = { rule: 'Rule', faq: 'FAQ', data: 'Data', process: 'Process' } as const;
 const label = (kind: keyof typeof LABELS) => LABELS[kind];
 const day = (date: Date) => date.toISOString().slice(0, 10);
+
+function reasonsText(reasons: Record<string, number>): string {
+  const parts = Object.entries(reasons).map(
+    ([reason, count]) => `${reason.replaceAll('_', ' ')} ${count}`,
+  );
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}

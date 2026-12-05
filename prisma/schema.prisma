@@ -76,6 +76,7 @@ model Workspace {
   onboarding     OnboardingState?
   conversations  Conversation[]
   insightReports InsightReport[]
+  signals        Signal[]
 
   @@index([ownerUserId])
   @@index([status, updatedAt])
@@ -194,6 +195,10 @@ model Message {
   text           String
   /// The customer sent an image; only its check result was kept, never the image.
   hasImage       Boolean  @default(false) @map("has_image")
+  /// The customer's 👍 (up) or 👎 (down) on an agent reply.
+  feedback       String?
+  feedbackReason String?  @map("feedback_reason")
+  feedbackNote   String?  @map("feedback_note")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -210,6 +215,8 @@ model AgentEvent {
   tools          Json      @default("[]")
   decision       Json?
   requestPageId  String?   @map("request_page_id")
+  /// The agent reply this turn produced.
+  messageId      BigInt?   @map("message_id")
   /// Everything the tools read this turn (the ledger), for the Case Brief.
   facts          Json?
   briefedAt      DateTime? @map("briefed_at") @db.Timestamptz(6)
@@ -238,4 +245,25 @@ model InsightReport {
 
   @@index([workspaceId, createdAt])
   @@map("insight_reports")
+}
+
+/// Evidence for the Ontology Steward: what the agent could not answer, 👎 reasons, unknown values.
+model Signal {
+  id             BigInt    @id @default(autoincrement())
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  /// missing_info | thumbs_down | unknown_value | schema_change
+  kind           String
+  /// A general topic or reason, never personal data, e.g. "scholarship options".
+  topic          String
+  caseType       String?   @map("case_type")
+  conversationId String?   @map("conversation_id") @db.Uuid
+  messageId      BigInt?   @map("message_id")
+  /// Set when the Steward has looked at it.
+  reviewedAt     DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("signals")
 }

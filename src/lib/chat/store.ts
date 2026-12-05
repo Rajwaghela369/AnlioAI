@@ -9,8 +9,11 @@ export type ChatMessage = {
   role: MessageRole;
   text: string;
   hasImage: boolean;
+  feedback: Rating | null;
   createdAt: string;
 };
+
+export type Rating = 'up' | 'down';
 
 export type TurnEvent = {
   route: Prisma.InputJsonValue;
@@ -18,6 +21,7 @@ export type TurnEvent = {
   decision?: Prisma.InputJsonValue;
   requestPageId?: string;
   facts?: Prisma.InputJsonValue;
+  messageId?: bigint;
 };
 
 export async function startConversation(workspaceId: string, customerKey: string) {
@@ -60,6 +64,7 @@ export async function recordEvent(conversationId: string, event: TurnEvent): Pro
       decision: event.decision,
       requestPageId: event.requestPageId,
       facts: event.facts,
+      messageId: event.messageId,
     },
   });
   return row.id;
@@ -70,6 +75,7 @@ function toMessage(row: {
   role: string;
   text: string;
   hasImage: boolean;
+  feedback: string | null;
   createdAt: Date;
 }): ChatMessage {
   return {
@@ -77,6 +83,7 @@ function toMessage(row: {
     role: row.role as MessageRole,
     text: row.text,
     hasImage: row.hasImage,
+    feedback: row.feedback as Rating | null,
     createdAt: row.createdAt.toISOString(),
   };
 }

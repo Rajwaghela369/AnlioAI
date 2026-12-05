@@ -177,6 +177,7 @@ async function save(ctx: TurnContext, state: State) {
     decision: ctx.decision ?? undefined,
     requestPageId: ctx.requestPageId ?? undefined,
     facts: ctx.requestPageId ? ctx.ledger : undefined,
+    messageId: BigInt(message.id),
   });
   if (ctx.requestPageId) briefInBackground(ctx.workspaceId, eventId);
   summarizeInBackground(ctx.workspaceId, ctx.conversationId);

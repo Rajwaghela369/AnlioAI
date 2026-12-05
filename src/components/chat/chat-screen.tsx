@@ -151,6 +151,7 @@ export function ChatScreen() {
         role: 'customer',
         text: messageText,
         hasImage: Boolean(messageImage),
+        feedback: null,
       },
     ]);
     setText('');
@@ -240,7 +241,13 @@ export function ChatScreen() {
           <div className="grid items-start gap-8 md:grid-cols-[minmax(0,3fr)_minmax(280px,2fr)]">
             <div className="space-y-4">
               <MessageList
+                conversationId={conversationId}
                 messages={messages}
+                onRated={(id, rating) =>
+                  setMessages((current) =>
+                    current.map((m) => (m.id === id ? { ...m, feedback: rating } : m)),
+                  )
+                }
                 liveText={liveText}
                 onSelectAgent={setSelectedId}
                 selectedId={selectedId}

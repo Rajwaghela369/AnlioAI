@@ -18,6 +18,10 @@ export type WeekStats = {
   medianHoursToClose: number | null;
   rulesUsed: { text: string; count: number }[];
   toolFailures: number;
+  thumbsUp: number;
+  thumbsDown: number;
+  downReasons: Record<string, number>;
+  missingInfo: { topic: string; count: number }[];
 };
 
 export async function weekStats(workspaceId: string, start: Date, end: Date): Promise<WeekStats> {
@@ -25,21 +29,30 @@ export async function weekStats(workspaceId: string, start: Date, end: Date): Pr
   const inWorkspace = { conversation: { workspaceId } };
   const period = { gte: start, lte: end };
 
-  const [conversations, customerMessages, events, closed, requestsOpen] = await Promise.all([
-    db.conversation.findMany({
-      where: { workspaceId, startedAt: period },
-      select: { customerKey: true },
-    }),
-    db.message.count({ where: { ...inWorkspace, role: 'customer', createdAt: period } }),
-    db.agentEvent.findMany({ where: { ...inWorkspace, createdAt: period } }),
-    db.agentEvent.findMany({
-      where: { ...inWorkspace, closedAt: period, requestPageId: { not: null } },
-      select: { createdAt: true, closedAt: true },
-    }),
-    db.agentEvent.count({
-      where: { ...inWorkspace, requestPageId: { not: null }, closedAt: null },
-    }),
-  ]);
+  const [conversations, customerMessages, events, closed, requestsOpen, rated, signals] =
+    await Promise.all([
+      db.conversation.findMany({
+        where: { workspaceId, startedAt: period },
+        select: { customerKey: true },
+      }),
+      db.message.count({ where: { ...inWorkspace, role: 'customer', createdAt: period } }),
+      db.agentEvent.findMany({ where: { ...inWorkspace, createdAt: period } }),
+      db.agentEvent.findMany({
+        where: { ...inWorkspace, closedAt: period, requestPageId: { not: null } },
+        select: { createdAt: true, closedAt: true },
+      }),
+      db.agentEvent.count({
+        where: { ...inWorkspace, requestPageId: { not: null }, closedAt: null },
+      }),
+      db.message.findMany({
+        where: { ...inWorkspace, createdAt: period, feedback: { not: null } },
+        select: { feedback: true, feedbackReason: true },
+      }),
+      db.signal.findMany({
+        where: { workspaceId, kind: 'missing_info', createdAt: period },
+        select: { topic: true },
+      }),
+    ]);
 
   const caseTypes: Record<string, number> = {};
   const requestTypes: Record<string, number> = {};
@@ -85,6 +98,13 @@ export async function weekStats(workspaceId: string, start: Date, end: Date): Pr
       .sort((a, b) => b.count - a.count)
       .slice(0, 5),
     toolFailures,
+    thumbsUp: rated.filter((m) => m.feedback === 'up').length,
+    thumbsDown: rated.filter((m) => m.feedback === 'down').length,
+    downReasons: countBy(rated.filter((m) => m.feedback === 'down').map((m) => m.feedbackReason)),
+    missingInfo: Object.entries(countBy(signals.map((s) => s.topic)))
+      .map(([topic, count]) => ({ topic, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10),
   };
 }
 
@@ -93,4 +113,10 @@ function median(values: number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted[Math.floor(sorted.length / 2)];
   return Math.round(middle * 10) / 10;
+}
+
+function countBy(values: (string | null)[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const value of values) counts[value ?? 'other'] = (counts[value ?? 'other'] ?? 0) + 1;
+  return counts;
 }

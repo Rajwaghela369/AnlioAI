@@ -181,7 +181,10 @@ async function samplesFor(
   );
   return result.rows.map((row) =>
     Object.fromEntries(
-      columns.map((column) => [column.name, PERSONAL_COLUMN.test(column.name) ? '•••' : row[column.name]]),
+      columns.map((column) => [
+        column.name,
+        PERSONAL_COLUMN.test(column.name) ? '•••' : row[column.name],
+      ]),
     ),
   );
 }
@@ -193,11 +196,15 @@ function quoteIdentifier(identifier: string): string {
 function enumValuesFromConstraints(rows: ConstraintRow[]): Map<string, string[]> {
   const values = new Map<string, string[]>();
   for (const { definition } of rows) {
-    const match = definition.match(/CHECK \(\(?\s*([\w"]+)\s+(?:IN\s*\(([^)]*)\)|= ANY \(ARRAY\[([^\]]*)\]\))/i);
+    const match = definition.match(
+      /CHECK \(\(?\s*([\w"]+)\s+(?:IN\s*\(([^)]*)\)|= ANY \(ARRAY\[([^\]]*)\]\))/i,
+    );
     if (!match) continue;
     const column = match[1].replaceAll('"', '');
     const rawValues = match[2] ?? match[3] ?? '';
-    const parsed = [...rawValues.matchAll(/'((?:''|[^'])*)'/g)].map((value) => value[1].replaceAll("''", "'"));
+    const parsed = [...rawValues.matchAll(/'((?:''|[^'])*)'/g)].map((value) =>
+      value[1].replaceAll("''", "'"),
+    );
     if (parsed.length > 0) values.set(column, parsed);
   }
   return values;

@@ -14,10 +14,15 @@ import type { CaseType } from './types';
 const MAX_BRAIN_CHARS = 1500;
 
 /** The tools a case type may use. Only request cases can act, and only through start_request. */
+const ACT = ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain', 'start_request'];
+
 const ALLOWED: Record<CaseType, string[]> = {
   inform: ['my_profile', 'record', 'ask_brain'],
+  qualify: ['my_profile', 'my_records', 'record', 'ask_brain'],
+  schedule: ACT,
   status: ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain'],
-  request: ['my_profile', 'my_records', 'record', 'my_requests', 'ask_brain', 'start_request'],
+  request: ACT,
+  problem: ACT,
   hand_over: ['my_profile', 'start_request'],
 };
 

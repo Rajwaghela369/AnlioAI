@@ -10,6 +10,8 @@ import type { TurnContext } from './context';
 import { systemPromptFor } from './prompt';
 import { startRequest } from './requests';
 import { briefInBackground } from '@/lib/backoffice/case-brief';
+import { summarizeInBackground } from './summary';
+import { textsFor } from './templates';
 import { toolsFor } from './tools';
 import type { TurnInspection } from './types';
 
@@ -21,18 +23,12 @@ export type TurnEvents = {
 
 export type TurnResult = { message: ChatMessage; inspection: TurnInspection };
 
-const SAFE_REPLY =
-  "I can't confirm that myself, but I can pass it to our team, who decide on cases like this. Shall I do that?";
-
 const TurnState = Annotation.Root({
   reply: Annotation<string>,
   rewritten: Annotation<boolean>,
   result: Annotation<TurnResult | null>,
 });
 type State = typeof TurnState.State;
-
-const SAFE_REPLY_STARTED =
-  "I can't confirm the outcome myself. I've passed your request to our team; they decide on cases like this and will reply to you here.";
 
 /** One customer turn: route → (hand over | respond with tools) → promise check → save. */
 export async function runTurn(ctx: TurnContext, events: TurnEvents): Promise<TurnResult> {
@@ -70,15 +66,16 @@ async function handOver(ctx: TurnContext, events: TurnEvents) {
     summary: ctx.message,
     wantsPerson: true,
   });
-  const who = started.handledBy === 'our team' ? 'our team' : `our ${started.handledBy}`;
-  const reply = `I've passed this to ${who}. A colleague will reply to you here in this chat.`;
+  const texts = textsFor(ctx.route.language);
+  const who = started.handledBy === 'our team' ? texts.ourTeam : texts.our(started.handledBy);
+  const reply = texts.handOver(who);
   events.onText(reply);
   return { reply };
 }
 
 async function respond(ctx: TurnContext, events: TurnEvents) {
   const today = new Date().toISOString().slice(0, 10);
-  const history = ctx.history.slice(-12).map((m) => ({
+  const history = ctx.history.map((m) => ({
     role: m.role === 'customer' ? ('user' as const) : ('assistant' as const),
     content: m.text,
   }));
@@ -126,7 +123,7 @@ async function respond(ctx: TurnContext, events: TurnEvents) {
       }
       const last = messages.at(-1);
       const text = last && AIMessage.isInstance(last) ? last.text.trim() : '';
-      return { value: text || SAFE_REPLY, messages };
+      return { value: text || textsFor(ctx.route.language).safeReply, messages };
     },
   );
   return { reply };
@@ -136,7 +133,8 @@ async function respond(ctx: TurnContext, events: TurnEvents) {
 async function check(ctx: TurnContext, state: State, events: TurnEvents) {
   // Reporting what staff already decided is not a promise.
   if (ctx.staffDecided || !makesPromise(state.reply)) return {};
-  let reply = ctx.requestPageId ? SAFE_REPLY_STARTED : SAFE_REPLY;
+  const texts = textsFor(ctx.route.language);
+  let reply = ctx.requestPageId ? texts.safeReplyStarted : texts.safeReply;
   try {
     const rewrite = await platformModel({ effort: 'low' }).invoke(
       [
@@ -175,5 +173,6 @@ async function save(ctx: TurnContext, state: State) {
     facts: ctx.requestPageId ? ctx.ledger : undefined,
   });
   if (ctx.requestPageId) briefInBackground(ctx.workspaceId, eventId);
+  summarizeInBackground(ctx.workspaceId, ctx.conversationId);
   return { result: { message, inspection } };
 }

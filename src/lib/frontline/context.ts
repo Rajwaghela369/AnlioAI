@@ -21,10 +21,13 @@ export type TurnContext = {
   /** The router runs while the turn is prepared; the graph waits for it. */
   routing: Promise<Route>;
   ontology: Ontology;
-  summary: string;
+  /** The business summary from onboarding. */
+  businessSummary: string;
   pack: BusinessPack;
   rules: RuleRow[];
   history: ChatMessage[];
+  /** Summary of the messages before `history`, in long chats. */
+  summary: string | null;
   message: string;
   data: CustomerData;
   ledger: Ledger;

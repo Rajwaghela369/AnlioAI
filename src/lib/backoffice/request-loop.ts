@@ -6,6 +6,8 @@ import { addMemories } from '@/lib/engine/sync';
 import { logger } from '@/lib/logging/logger';
 import { backOfficeFor, type RequestState } from './adapter';
 import { writeCaseBrief } from './case-brief';
+import type { Language } from '@/lib/frontline/types';
+import { textsFor } from '@/lib/frontline/templates';
 import type { Status } from './contract';
 
 const FINAL: Status[] = ['Approved', 'Rejected', 'Done'];
@@ -17,6 +19,7 @@ type OpenEvent = {
   conversationId: string;
   requestPageId: string;
   decision: Decision | null;
+  language: Language | undefined;
   workspaceId: string;
 };
 
@@ -69,7 +72,7 @@ async function closeFinished(workspaceId: string, events: OpenEvent[], result: L
       if (!(await claim(event.id))) continue;
 
       await recordDecision(backOffice, event, state);
-      await addMessage(event.conversationId, 'outcome', customerMessage(state));
+      await addMessage(event.conversationId, 'outcome', customerMessage(state, event.language));
       if (state.customer) {
         memories.push({ nodeSet: [customerTag(state.customer)], text: memoryText(event, state) });
       }
@@ -105,19 +108,17 @@ async function recordDecision(
   }
 }
 
-/** Fixed wording; the staff's outcome note is added as they wrote it. */
-function customerMessage(state: RequestState): string {
-  const request = `your ${(state.type ?? 'request').toLowerCase()} request`.replace(
-    'request request',
-    'request',
-  );
+/** Fixed wording in the chat's language; the staff's outcome note is added as they wrote it. */
+function customerMessage(state: RequestState, language: Language | undefined): string {
+  const texts = textsFor(language);
+  const request = texts.request(state.type);
   const opening =
     state.status === 'Approved'
-      ? `Good news: ${request} has been approved.`
+      ? texts.approved(request)
       : state.status === 'Rejected'
-        ? `We have reviewed ${request}, and unfortunately it could not be approved.`
-        : `We have finished handling ${request}.`;
-  return state.outcomeNote ? `${opening} Note from the team: ${state.outcomeNote}` : opening;
+        ? texts.rejected(request)
+        : texts.finished(request);
+  return state.outcomeNote ? `${opening} ${texts.noteFromTeam(state.outcomeNote)}` : opening;
 }
 
 function memoryText(event: OpenEvent, state: RequestState): string {
@@ -160,6 +161,7 @@ async function openEvents(): Promise<OpenEvent[]> {
     conversationId: row.conversationId,
     requestPageId: row.requestPageId!,
     decision: row.decision as Decision | null,
+    language: (row.route as { language?: Language }).language,
     workspaceId: row.conversation.workspaceId,
   }));
 }

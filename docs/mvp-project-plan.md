@@ -386,6 +386,12 @@ conversations, EN/DE, the learning loop (feedback, signals, nightly `improve`,
 conflicts to Notion, incremental sync), Ontology Steward, Quality Auditor,
 Knowledge Curator.
 
+3b parts (2026-12-05): 1 all 7 case types (Schedule → Appointment request, Problem → complaint),
+EN/DE fixed texts, rolling summary for long chats · 2 image and document check · 3 feedback and
+signals · 4 nightly learning (incremental sync, conversation memory, `improve`, conflicts to
+Notion) · 5 Ontology Steward · 6 Quality Auditor and Knowledge Curator · 7 NordHaus onboarding and
+the scenario check in both businesses.
+
 **Done when:** scenarios 1–8 work from the chat in both businesses, and a Steward
 proposal can be produced.
 

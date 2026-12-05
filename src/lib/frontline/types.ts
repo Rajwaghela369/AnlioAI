@@ -5,8 +5,20 @@ import type { Decision } from '@/lib/decisions/types';
 // Shared by the chat routes and the chat screen (no server imports here).
 
 export const MAX_MESSAGE_CHARS = 1000;
-export const CASE_TYPES = ['inform', 'status', 'request', 'hand_over'] as const;
+export const CASE_TYPES = [
+  'inform',
+  'qualify',
+  'schedule',
+  'status',
+  'request',
+  'problem',
+  'hand_over',
+] as const;
 export type CaseType = (typeof CASE_TYPES)[number];
+
+/** Languages our fixed texts come in; the model itself replies in any language the business allows. */
+export const LANGUAGES = ['en', 'de', 'other'] as const;
+export type Language = (typeof LANGUAGES)[number];
 
 export const routeSchema = z.object({
   caseType: z.enum(CASE_TYPES),
@@ -14,6 +26,7 @@ export const routeSchema = z.object({
   requestType: z.enum(REQUEST_TYPES).nullable(),
   reference: z.string().nullable().describe('a record code the customer mentions, e.g. NH-10019'),
   wantsPerson: z.boolean().describe('the customer asks for a human'),
+  language: z.enum(LANGUAGES).describe("the language of the customer's message"),
   reason: z.string().describe('one short line explaining the routing'),
 });
 export type Route = z.infer<typeof routeSchema>;

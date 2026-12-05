@@ -119,7 +119,10 @@ export async function requestDeletion(
     data: { status: 'deleting', endReason },
   });
   if (count > 0) {
-    logger.info('workspace.deletion_requested', { workspace_id: workspaceId, end_reason: endReason });
+    logger.info('workspace.deletion_requested', {
+      workspace_id: workspaceId,
+      end_reason: endReason,
+    });
   }
 }
 

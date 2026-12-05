@@ -29,7 +29,9 @@ async function isArchived(pageId: string): Promise<boolean> {
 
 afterEach(async () => {
   for (const pageId of pages.splice(0)) {
-    await clientForToken(token!).pages.update({ page_id: pageId, archived: true }).catch(() => {});
+    await clientForToken(token!)
+      .pages.update({ page_id: pageId, archived: true })
+      .catch(() => {});
   }
 });
 

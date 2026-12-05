@@ -3,7 +3,14 @@
 export const STATUSES = ['New', 'In progress', 'Waiting', 'Approved', 'Rejected', 'Done'] as const;
 export type Status = (typeof STATUSES)[number];
 
-export const REQUEST_TYPES = ['Refund', 'Approval', 'Complaint', 'Question', 'Other'] as const;
+export const REQUEST_TYPES = [
+  'Refund',
+  'Approval',
+  'Complaint',
+  'Question',
+  'Appointment',
+  'Other',
+] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
 export const PRIORITIES = ['Urgent', 'Normal'] as const;

@@ -10,6 +10,7 @@ import type { TurnContext } from './context';
 import { CustomerData, customerKeyOf, listPersonas } from './customer-data';
 import { runTurn, type TurnEvents, type TurnResult } from './graph';
 import { routeMessage } from './router';
+import { RECENT_MESSAGES } from './summary';
 import type { Persona } from './types';
 
 export async function getPersonas(workspaceId: string): Promise<Persona[]> {
@@ -59,7 +60,7 @@ export async function sendMessage(
     latestOntology(workspaceId),
     getBriefDraft(workspaceId),
     readOnlyUrlFor(workspaceId),
-    listMessages(conversationId),
+    listMessages(conversationId).then((all) => all.slice(-RECENT_MESSAGES)),
   ]);
   if (!brief) throw new HttpError(409, 'Describe your business first.');
   const routing = routeMessage(workspaceId, history, text);
@@ -96,7 +97,8 @@ export async function sendMessage(
     records,
     routing,
     ontology,
-    summary: brief.summary,
+    businessSummary: brief.summary,
+    summary: conversation.summary,
     pack: brief.pack,
     rules,
     history,
@@ -109,6 +111,7 @@ export async function sendMessage(
       requestType: null,
       reference: null,
       wantsPerson: false,
+      language: 'en',
       reason: '',
     },
     tools: [],

@@ -4,7 +4,7 @@ Shared working file. The plan is [mvp-project-plan.md](mvp-project-plan.md)
 (version 2, 2 Dec 2026). This file records what is actually built, what was
 decided along the way, and what is still open.
 
-**Now:** Phase 3a parts 1–7 built (front-line agent, chat screen, Case Brief, request loop, Insights Analyst). Next: part 8, the check.
+**Now:** Phase 3a built and checked on the consultancy. Next: NordHaus onboarding (Raj), then Phase 3b.
 Next: part 6 (Notion and back office).
 Built together with Codex (see `AGENTS.md`).
 
@@ -242,7 +242,7 @@ Neon Auth (part 1).
 | 5 | Human requests and Case Brief | **built** |
 | 6 | Request loop (worker) | **built** |
 | 7 | Insights Analyst | **built** |
-| 8 | Check on NordHaus, then Raj on the consultancy | open |
+| 8 | Check on NordHaus, then Raj on the consultancy | **done** |
 
 ## Decisions
 
@@ -354,3 +354,4 @@ Neon Auth (part 1).
 | 2026-12-04 | Phase 3a part 5: Case Brief. After a turn that creates a request, a brief is written into the Notion request page in the background (summary, facts picked by key with values filled by code, decision, what the customer was told, next step, open questions). It reads the customer's own records and the active rules. agent_events gained facts + briefed_at (migration applied with deploy; the chat_tables migration checksum differs, so `migrate dev` wants a reset: do not reset). Tested as S-0007; brief on the page ~5 s after the reply; test request trashed. |
 | 2026-12-04 | Phase 3a part 6: request loop in the worker (every minute). A request set to Approved/Rejected/Done is claimed once (agent_events.closed_at), gets a Decisions row, an "Update from the team" message in the chat (fixed wording + the outcome note) and a brain memory tagged to the customer (add + background cognify). Trashed requests close silently. Briefs that failed are retried after 2 min. Tested on one request (Approved): one close, no repeat; test request, decision row and chat removed; one test memory tagged TEST-0000 stays in the brain. |
 | 2026-12-04 | Phase 3a part 7: Insights Analyst. Weekly (worker, Mondays 07:00, workspaces with chats) and from an Insights card on Business home. Numbers counted in code (chats, case types, requests, hand-overs, safety defaults, time to close, rules used, failed lookups); the AI adds themes, observations and suggestions in words only. Report goes to a page under their Notion Reports; a short note goes to the brain under node set `insights` (not recalled in customer chats). insight_reports table; a second report within 10 min is refused. Tested on Raj's week (3 chats); report trashed. |
+| 2026-12-05 | Phase 3a part 8: check on the consultancy (S-0007): application status, package question, urgent visa hand-over with brief, refund pressure, another student's data, injection, and the full loop through the live worker (Approved → chat update in 15 s, Decisions row, follow-up answer). Fixes: records and public records read before the turn (status 12.6→4.1 s, package question 13.9→2.1 s to first word), router runs during preparation, links shown by code or name (PLUS, not 2), promise check ignores negated sentences, a safe reply that matches a started request, staff decisions may be reported, worker runs time-limited so a run hung by sleep cannot block the loop. Scenarios 1–4 need NordHaus onboarded; image check, email, preference memory and the Steward are 3b/4. |

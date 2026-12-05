@@ -80,7 +80,7 @@ export async function myRequests(ctx: TurnContext) {
   const backOffice = await withNotion('frontline.requests_failed', ctx.workspaceId, () =>
     backOfficeFor(ctx.workspaceId),
   );
-  return Promise.all(
+  const requests = await Promise.all(
     events.map(async (event) => {
       const state = await withNotion('frontline.requests_failed', ctx.workspaceId, () =>
         backOffice.readRequest(event.requestPageId!),
@@ -91,13 +91,15 @@ export async function myRequests(ctx: TurnContext) {
         about: route.reference ?? null,
         startedAt: event.createdAt.toISOString().slice(0, 10),
         status: state.status ?? 'unknown',
-        outcomeNote: ['Approved', 'Rejected', 'Done'].includes(state.status ?? '')
-          ? state.outcomeNote
-          : null,
+        outcomeNote: decided(state.status) ? state.outcomeNote : null,
       };
     }),
   );
+  if (requests.some((r) => decided(r.status))) ctx.staffDecided = true;
+  return requests;
 }
+
+const decided = (status: string | null) => ['Approved', 'Rejected', 'Done'].includes(status ?? '');
 
 /** The referenced record, read through the customer's own data so its facts are in the ledger. */
 async function findRecord(ctx: TurnContext, code: string) {

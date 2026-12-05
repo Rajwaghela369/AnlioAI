@@ -29,6 +29,8 @@ const SWEEP_SCHEDULE = process.env.SWEEP_SCHEDULE ?? '0 * * * *';
 const REQUESTS_SCHEDULE = '* * * * *';
 /** Mondays at 07:00: the weekly Insights report. */
 const INSIGHTS_SCHEDULE = '0 7 * * 1';
+/** A run that hangs (e.g. a network call cut off while the machine slept) must not block later runs. */
+const REQUESTS_LIMIT_MS = 5 * 60_000;
 
 async function main() {
   const env = getEnv();
@@ -74,7 +76,7 @@ async function main() {
     if (looping) return;
     looping = true;
     try {
-      await runRequestLoop();
+      await withTimeLimit(runRequestLoop(), REQUESTS_LIMIT_MS);
     } catch (error) {
       logger.error('worker.requests_failed', { error: error as Error });
     } finally {
@@ -101,6 +103,14 @@ async function main() {
       void shutdown(otel).then(() => process.exit(0));
     });
   }
+}
+
+function withTimeLimit<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Run took longer than ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 async function shutdown(otel: NodeSDK): Promise<void> {

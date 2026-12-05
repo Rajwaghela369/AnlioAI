@@ -10,7 +10,6 @@ import type { TurnContext } from './context';
 import { systemPromptFor } from './prompt';
 import { startRequest } from './requests';
 import { briefInBackground } from '@/lib/backoffice/case-brief';
-import { routeMessage } from './router';
 import { toolsFor } from './tools';
 import type { TurnInspection } from './types';
 
@@ -32,11 +31,14 @@ const TurnState = Annotation.Root({
 });
 type State = typeof TurnState.State;
 
+const SAFE_REPLY_STARTED =
+  "I can't confirm the outcome myself. I've passed your request to our team; they decide on cases like this and will reply to you here.";
+
 /** One customer turn: route → (hand over | respond with tools) → promise check → save. */
 export async function runTurn(ctx: TurnContext, events: TurnEvents): Promise<TurnResult> {
   const graph = new StateGraph(TurnState)
     .addNode('route', async () => {
-      ctx.route = await routeMessage(ctx.workspaceId, ctx.history, ctx.message);
+      ctx.route = await ctx.routing;
       return {};
     })
     .addNode('hand_over', () => handOver(ctx, events))
@@ -132,8 +134,9 @@ async function respond(ctx: TurnContext, events: TurnEvents) {
 
 /** Staff decide outcomes, so a reply that promises one is rewritten once, else replaced. */
 async function check(ctx: TurnContext, state: State, events: TurnEvents) {
-  if (!makesPromise(state.reply)) return {};
-  let reply = SAFE_REPLY;
+  // Reporting what staff already decided is not a promise.
+  if (ctx.staffDecided || !makesPromise(state.reply)) return {};
+  let reply = ctx.requestPageId ? SAFE_REPLY_STARTED : SAFE_REPLY;
   try {
     const rewrite = await platformModel({ effort: 'low' }).invoke(
       [

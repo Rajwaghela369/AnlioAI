@@ -20,6 +20,22 @@ function quote(identifier: string): string {
   return `"${identifier.split('"').join('""')}"`;
 }
 
+/** Everything this customer may see, read once per turn: their records and the public ones. */
+export type Snapshot = { own: Record<string, RecordView[]>; public: Record<string, RecordView[]> };
+
+/** The column customers know a record by: the map's display key, else a `code` field, else the key. */
+function codeColumnOf(type: EntityType): string {
+  const code = type.fields.find((f) => f.column === 'code' && f.privacy === 'normal');
+  return type.displayKey ?? code?.column ?? type.key;
+}
+
+/** How a link to this type is shown: its code, or its name when it only has a database id. */
+function labelColumnOf(type: EntityType): string {
+  const code = codeColumnOf(type);
+  const name = type.fields.find((f) => f.column === 'name' && f.privacy === 'normal');
+  return code === type.key && name ? name.column : code;
+}
+
 /** One record as the agent sees it: its code, date and normal fields by their names. */
 export type RecordView = {
   type: string;
@@ -91,6 +107,16 @@ export class CustomerData {
     return row ? this.view(type, row) : null;
   }
 
+  async snapshot(): Promise<Snapshot> {
+    const snapshot: Snapshot = { own: {}, public: {} };
+    for (const type of this.ownTypes()) snapshot.own[type.name] = await this.records(type.name);
+    for (const type of this.publicTypes()) {
+      const rows = await this.query(type, null, MAX_RECORDS);
+      snapshot.public[type.name] = rows.map((row) => this.view(type, row));
+    }
+    return snapshot;
+  }
+
   /** Finds a code among the customer's own records of any type. */
   async findOwned(code: string): Promise<RecordView | null> {
     for (const type of this.ownTypes()) {
@@ -122,13 +148,11 @@ export class CustomerData {
   }
 
   private async query(type: EntityType, code: string | null, limit: number): Promise<Row[]> {
-    // Each link is read as the linked record's code, e.g. has_package → P-PREMIUM.
+    // Each link is read as the linked record's code or name, e.g. has_package → PREMIUM.
     const links = this.linksOf(type);
     const columns = [
       ...columnsFor(type, this.ontology).map((c) => `t.${quote(c)}`),
-      ...links.map(
-        (link, i) => `l${i}.${quote(link.target.displayKey ?? link.target.key)} as "link_${i}"`,
-      ),
+      ...links.map((link, i) => `l${i}.${quote(labelColumnOf(link.target))} as "link_${i}"`),
     ].join(', ');
     const params: unknown[] = [];
     const where: string[] = [];
@@ -152,7 +176,7 @@ export class CustomerData {
     }
     if (code !== null) {
       params.push(code);
-      where.push(`t.${quote(type.displayKey ?? type.key)}::text = $${params.length}`);
+      where.push(`t.${quote(codeColumnOf(type))}::text = $${params.length}`);
     }
     const order = type.dateColumn
       ? `t.${quote(type.dateColumn)} desc nulls last`
@@ -166,7 +190,7 @@ export class CustomerData {
   }
 
   private view(type: EntityType, row: Row): RecordView {
-    const code = String(row[type.displayKey ?? type.key]);
+    const code = String(row[codeColumnOf(type)]);
     const fields: Record<string, unknown> = {};
     for (const field of type.fields.filter((f) => f.privacy === 'normal')) {
       const raw = row[field.column];

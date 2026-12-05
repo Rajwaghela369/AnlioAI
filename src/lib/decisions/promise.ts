@@ -6,6 +6,11 @@ const PROMISES = [
   /\bguarantee[ds]?\b/i,
 ];
 
+/** "I can't confirm that your refund is approved" says the opposite of a promise. */
+const NEGATION = /\b(not|cannot|unable|never)\b|n['’]t\b/i;
+
 export function makesPromise(text: string): boolean {
-  return PROMISES.some((pattern) => pattern.test(text));
+  return text
+    .split(/(?<=[.!?;])\s+|,?\s+but\s+/i)
+    .some((sentence) => !NEGATION.test(sentence) && PROMISES.some((p) => p.test(sentence)));
 }

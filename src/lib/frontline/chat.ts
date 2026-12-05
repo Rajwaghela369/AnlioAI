@@ -9,6 +9,7 @@ import { readOnlyUrlFor } from '@/lib/supabase/client';
 import type { TurnContext } from './context';
 import { CustomerData, customerKeyOf, listPersonas } from './customer-data';
 import { runTurn, type TurnEvents, type TurnResult } from './graph';
+import { routeMessage } from './router';
 import type { Persona } from './types';
 
 export async function getPersonas(workspaceId: string): Promise<Persona[]> {
@@ -61,6 +62,9 @@ export async function sendMessage(
     listMessages(conversationId),
   ]);
   if (!brief) throw new HttpError(409, 'Describe your business first.');
+  const routing = routeMessage(workspaceId, history, text);
+  // Awaited in the graph; this only stops an early failure from going unhandled.
+  routing.catch(() => undefined);
 
   const ledger = {};
   const data = new CustomerData(
@@ -71,10 +75,11 @@ export async function sendMessage(
   );
   let rules: TurnContext['rules'];
   let profile: TurnContext['profile'];
+  let records: TurnContext['records'];
   try {
-    [{ rules }, profile] = await Promise.all([
+    [{ rules }, [profile, records]] = await Promise.all([
       withNotion('frontline.rules_failed', workspaceId, () => rulesAndStaffFor(workspaceId)),
-      readCustomerData(() => data.profile()),
+      readCustomerData(async () => [await data.profile(), await data.snapshot()] as const),
     ]);
   } catch (error) {
     await data.close();
@@ -88,6 +93,8 @@ export async function sendMessage(
     personaKey: conversation.customerKey,
     customerCode: profile.code,
     profile,
+    records,
+    routing,
     ontology,
     summary: brief.summary,
     pack: brief.pack,
@@ -107,6 +114,7 @@ export async function sendMessage(
     tools: [],
     decision: null,
     requestPageId: null,
+    staffDecided: false,
   };
   return (events) => runTurn(ctx, events);
 }

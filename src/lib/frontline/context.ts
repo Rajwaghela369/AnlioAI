@@ -3,7 +3,7 @@ import type { Decision, Ledger } from '@/lib/decisions/types';
 import type { BusinessPack } from '@/lib/onboarding/brief-types';
 import type { Ontology } from '@/lib/ontology/schema';
 import type { ChatMessage } from '@/lib/chat/store';
-import type { CustomerData, RecordView } from './customer-data';
+import type { CustomerData, RecordView, Snapshot } from './customer-data';
 import type { Route, ToolUse } from './types';
 
 /** Everything one agent turn knows. Tools add to `ledger`, `tools`, `decision` and `requestPageId`. */
@@ -16,6 +16,10 @@ export type TurnContext = {
   customerCode: string;
   /** Read before the turn, so the model does not spend a step on it. */
   profile: RecordView;
+  /** Their records and the public ones, read before the turn so most replies need no lookup. */
+  records: Snapshot;
+  /** The router runs while the turn is prepared; the graph waits for it. */
+  routing: Promise<Route>;
   ontology: Ontology;
   summary: string;
   pack: BusinessPack;
@@ -28,4 +32,6 @@ export type TurnContext = {
   tools: ToolUse[];
   decision: Decision | null;
   requestPageId: string | null;
+  /** my_requests showed a decision staff made, so the reply may report it. */
+  staffDecided: boolean;
 };

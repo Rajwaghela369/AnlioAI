@@ -40,6 +40,11 @@ export function MessageList({ messages, liveText, thinking, selectedId, onSelect
                 Update from the team
               </span>
             ) : null}
+            {message.hasImage ? (
+              <span className="mb-1 block text-xs opacity-80">
+                📎 Image sent (checked, not kept)
+              </span>
+            ) : null}
             {message.text}
           </button>
         </div>

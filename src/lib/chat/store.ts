@@ -4,7 +4,13 @@ import type { Prisma } from '@/generated/prisma/client';
 
 export type MessageRole = 'customer' | 'agent' | 'outcome';
 
-export type ChatMessage = { id: string; role: MessageRole; text: string; createdAt: string };
+export type ChatMessage = {
+  id: string;
+  role: MessageRole;
+  text: string;
+  hasImage: boolean;
+  createdAt: string;
+};
 
 export type TurnEvent = {
   route: Prisma.InputJsonValue;
@@ -26,8 +32,13 @@ export async function getConversation(workspaceId: string, conversationId: strin
   return row;
 }
 
-export async function addMessage(conversationId: string, role: MessageRole, text: string) {
-  const row = await getDb().message.create({ data: { conversationId, role, text } });
+export async function addMessage(
+  conversationId: string,
+  role: MessageRole,
+  text: string,
+  hasImage = false,
+) {
+  const row = await getDb().message.create({ data: { conversationId, role, text, hasImage } });
   return toMessage(row);
 }
 
@@ -54,11 +65,18 @@ export async function recordEvent(conversationId: string, event: TurnEvent): Pro
   return row.id;
 }
 
-function toMessage(row: { id: bigint; role: string; text: string; createdAt: Date }): ChatMessage {
+function toMessage(row: {
+  id: bigint;
+  role: string;
+  text: string;
+  hasImage: boolean;
+  createdAt: Date;
+}): ChatMessage {
   return {
     id: row.id.toString(),
     role: row.role as MessageRole,
     text: row.text,
+    hasImage: row.hasImage,
     createdAt: row.createdAt.toISOString(),
   };
 }

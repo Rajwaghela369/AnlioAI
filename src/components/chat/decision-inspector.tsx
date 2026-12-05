@@ -21,7 +21,7 @@ export function DecisionInspector({ inspection }: Props) {
     );
   }
 
-  const { route, tools, decision } = inspection;
+  const { route, tools, decision, image } = inspection;
 
   return (
     <Card className="md:sticky md:top-6">
@@ -29,6 +29,41 @@ export function DecisionInspector({ inspection }: Props) {
         <CardTitle>What happened</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
+        {image ? (
+          <section className="space-y-2">
+            <p className="font-medium">Image check</p>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">{image.kind}</Badge>
+              <Badge
+                variant={image.confidence < 0.6 || !image.readable ? 'destructive' : 'secondary'}
+              >
+                confidence {Math.round(image.confidence * 100)}%
+              </Badge>
+            </div>
+            <p className="text-muted-foreground">{image.summary}</p>
+            {image.damageVisible !== null ? (
+              <p>Damage visible: {image.damageVisible ? 'yes' : 'no'}</p>
+            ) : null}
+            {image.documentType ? (
+              <p>
+                Document: {image.documentType}
+                {image.documentComplete === null
+                  ? ''
+                  : image.documentComplete
+                    ? ' (looks complete)'
+                    : ' (incomplete)'}
+              </p>
+            ) : null}
+            {image.problems.length > 0 ? (
+              <ul className="list-inside list-disc text-amber-700 dark:text-amber-300">
+                {image.problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="text-xs text-muted-foreground">The image itself was not kept.</p>
+          </section>
+        ) : null}
         <section className="space-y-2">
           <h3 className="font-medium">Route</h3>
           <div className="flex flex-wrap gap-2">

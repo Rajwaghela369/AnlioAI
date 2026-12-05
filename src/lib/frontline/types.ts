@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { REQUEST_TYPES } from '@/lib/backoffice/contract';
 import type { Decision } from '@/lib/decisions/types';
+import type { ImageCheck } from './image-check';
 
 // Shared by the chat routes and the chat screen (no server imports here).
 
@@ -45,13 +46,14 @@ export type TurnInspection = {
   requestPageId: string | null;
   /** The promise check rewrote the reply. */
   rewritten: boolean;
+  /** What the image check found; the image itself is not kept. */
+  image: ImageCheck | null;
 };
 
 export const sendMessageSchema = z.object({
   text: z
     .string()
     .trim()
-    .min(1, 'Type a message first.')
     .max(MAX_MESSAGE_CHARS, `Keep messages under ${MAX_MESSAGE_CHARS} characters.`),
 });
 export const startChatSchema = z.object({ customerKey: z.string().min(1).max(200) });
@@ -59,6 +61,6 @@ export const startChatSchema = z.object({ customerKey: z.string().min(1).max(200
 // GET  /api/chat/personas                            → { personas: Persona[] }
 // POST /api/chat/conversations { customerKey }       → { conversationId }
 // GET  /api/chat/conversations/:id/messages?after=   → { messages: ChatMessage[] }
-// POST /api/chat/conversations/:id/messages { text } → NDJSON:
+// POST /api/chat/conversations/:id/messages { text } or a form (text, image) → NDJSON:
 //   { type: 'text', text } | { type: 'replace', text } | { type: 'error', error }
 //   | { type: 'done', message: ChatMessage, inspection: TurnInspection }

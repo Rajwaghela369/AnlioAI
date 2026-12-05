@@ -4,6 +4,7 @@ import type { BusinessPack } from '@/lib/onboarding/brief-types';
 import type { Ontology } from '@/lib/ontology/schema';
 import type { ChatMessage } from '@/lib/chat/store';
 import type { CustomerData, RecordView, Snapshot } from './customer-data';
+import type { ImageCheck } from './image-check';
 import type { Route, ToolUse } from './types';
 
 /** Everything one agent turn knows. Tools add to `ledger`, `tools`, `decision` and `requestPageId`. */
@@ -29,6 +30,8 @@ export type TurnContext = {
   /** Summary of the messages before `history`, in long chats. */
   summary: string | null;
   message: string;
+  /** The check of an image sent with this message. */
+  image: ImageCheck | null;
   data: CustomerData;
   ledger: Ledger;
   route: Route;

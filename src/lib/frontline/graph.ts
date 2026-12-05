@@ -12,6 +12,7 @@ import { startRequest } from './requests';
 import { briefInBackground } from '@/lib/backoffice/case-brief';
 import { summarizeInBackground } from './summary';
 import { textsFor } from './templates';
+import { isUnclear } from './image-check';
 import { toolsFor } from './tools';
 import type { TurnInspection } from './types';
 
@@ -35,6 +36,10 @@ export async function runTurn(ctx: TurnContext, events: TurnEvents): Promise<Tur
   const graph = new StateGraph(TurnState)
     .addNode('route', async () => {
       ctx.route = await ctx.routing;
+      // A check we cannot trust goes to a person instead of the model guessing.
+      if (ctx.image && isUnclear(ctx.image)) {
+        ctx.route = { ...ctx.route, caseType: 'hand_over', reason: 'The image check was unclear.' };
+      }
       return {};
     })
     .addNode('hand_over', () => handOver(ctx, events))
@@ -68,7 +73,7 @@ async function handOver(ctx: TurnContext, events: TurnEvents) {
   });
   const texts = textsFor(ctx.route.language);
   const who = started.handledBy === 'our team' ? texts.ourTeam : texts.our(started.handledBy);
-  const reply = texts.handOver(who);
+  const reply = ctx.image && isUnclear(ctx.image) ? texts.unclearImage(who) : texts.handOver(who);
   events.onText(reply);
   return { reply };
 }
@@ -164,6 +169,7 @@ async function save(ctx: TurnContext, state: State) {
     decision: ctx.decision,
     requestPageId: ctx.requestPageId,
     rewritten: Boolean(state.rewritten),
+    image: ctx.image,
   };
   const eventId = await recordEvent(ctx.conversationId, {
     route: ctx.route,

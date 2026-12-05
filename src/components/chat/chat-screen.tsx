@@ -17,6 +17,20 @@ type StreamEvent =
   | { type: 'done'; message: ChatMessage; inspection: TurnInspection }
   | { type: 'error'; error: string };
 
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** A plain JSON body, or a form when an image goes with the message. */
+function messageBody(text: string, image: File | null): RequestInit {
+  if (!image) {
+    return { body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json' } };
+  }
+  const form = new FormData();
+  form.set('text', text);
+  form.set('image', image);
+  return { body: form };
+}
+
 export function ChatScreen() {
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [persona, setPersona] = useState('');
@@ -31,6 +45,8 @@ export function ChatScreen() {
   const [inspections, setInspections] = useState<Record<string, TurnInspection>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [image, setImage] = useState<File | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,11 +119,28 @@ export function ChatScreen() {
     setSelectedId(null);
     setError('');
     setText('');
+    setImage(null);
+  }
+
+  function pickImage(file: File | undefined) {
+    if (fileRef.current) fileRef.current.value = '';
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setError('Send a JPG, PNG or WebP image.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError('Images can be up to 5 MB.');
+      return;
+    }
+    setError('');
+    setImage(file);
   }
 
   async function sendMessage() {
     const messageText = text.trim();
-    if (!conversationId || !messageText || sending) return;
+    const messageImage = image;
+    if (!conversationId || (!messageText && !messageImage) || sending) return;
 
     const optimisticId = `optimistic-${Date.now()}`;
     setMessages((current) => [
@@ -117,17 +150,18 @@ export function ChatScreen() {
         id: optimisticId,
         role: 'customer',
         text: messageText,
+        hasImage: Boolean(messageImage),
       },
     ]);
     setText('');
+    setImage(null);
     setSending(true);
     setLiveText('');
     setError('');
 
     try {
       const response = await fetch(`/api/chat/conversations/${conversationId}/messages`, {
-        body: JSON.stringify({ text: messageText }),
-        headers: { 'Content-Type': 'application/json' },
+        ...messageBody(messageText, messageImage),
         method: 'POST',
       });
       if (!response.ok)
@@ -164,6 +198,7 @@ export function ChatScreen() {
     } catch (reason) {
       setMessages((current) => current.filter((message) => message.id !== optimisticId));
       setText(messageText);
+      setImage(messageImage);
       setLiveText(null);
       setError(
         reason instanceof TypeError
@@ -225,12 +260,41 @@ export function ChatScreen() {
                   placeholder="Ask about an order, a request, or anything else…"
                   value={text}
                 />
-                <div className="flex items-center justify-between">
+                {image ? (
+                  <div className="flex w-fit items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-xs">
+                    <span>📎 {image.name}</span>
+                    <button
+                      className="text-muted-foreground hover:text-foreground"
+                      disabled={sending}
+                      onClick={() => setImage(null)}
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-muted-foreground">
-                    {text.length}/{MAX_MESSAGE_CHARS}
+                    {text.length}/{MAX_MESSAGE_CHARS} · Images are checked, then not kept.
                   </span>
+                  <input
+                    accept={IMAGE_TYPES.join(',')}
+                    className="hidden"
+                    onChange={(event) => pickImage(event.target.files?.[0])}
+                    ref={fileRef}
+                    type="file"
+                  />
                   <Button
-                    disabled={sending || !text.trim()}
+                    className="ml-auto"
+                    disabled={sending}
+                    onClick={() => fileRef.current?.click()}
+                    type="button"
+                    variant="outline"
+                  >
+                    Attach image
+                  </Button>
+                  <Button
+                    disabled={sending || (!text.trim() && !image)}
                     onClick={() => void sendMessage()}
                     type="button"
                   >

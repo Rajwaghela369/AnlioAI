@@ -4,6 +4,7 @@ import type { Language } from './types';
 
 type Texts = {
   handOver: (who: string) => string;
+  unclearImage: (who: string) => string;
   safeReply: string;
   safeReplyStarted: string;
   ourTeam: string;
@@ -17,6 +18,8 @@ type Texts = {
 
 const EN: Texts = {
   handOver: (who) => `I've passed this to ${who}. A colleague will reply to you here in this chat.`,
+  unclearImage: (who) =>
+    `I could not check your image clearly, so I've passed this to ${who}. A colleague will look at it and reply to you here.`,
   safeReply:
     "I can't confirm that myself, but I can pass it to our team, who decide on cases like this. Shall I do that?",
   safeReplyStarted:
@@ -34,6 +37,8 @@ const EN: Texts = {
 const DE: Texts = {
   handOver: (who) =>
     `Ich habe das an ${who} weitergegeben. Eine Kollegin oder ein Kollege antwortet Ihnen hier im Chat.`,
+  unclearImage: (who) =>
+    `Ich konnte Ihr Bild nicht eindeutig prüfen und habe das an ${who} weitergegeben. Eine Kollegin oder ein Kollege sieht es sich an und antwortet Ihnen hier.`,
   safeReply:
     'Das kann ich selbst nicht bestätigen, aber ich kann es an unser Team weitergeben, das über solche Fälle entscheidet. Soll ich das tun?',
   safeReplyStarted:

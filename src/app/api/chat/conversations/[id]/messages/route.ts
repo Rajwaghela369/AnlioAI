@@ -3,6 +3,7 @@ import { handleRoute, HttpError, readJson } from '@/lib/api/http';
 import { activeWorkspaceId } from '@/lib/api/session';
 import { logger } from '@/lib/logging/logger';
 import { getMessages, sendMessage } from '@/lib/frontline/chat';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@/lib/frontline/image-check';
 import { sendMessageSchema } from '@/lib/frontline/types';
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,16 +26,39 @@ export async function GET(request: Request, { params }: Params) {
   });
 }
 
+/** JSON `{ text }`, or a form with `text` and an optional `image` (jpg, png, webp; up to 5 MB). */
+async function readMessage(request: Request): Promise<{ text: string; image: Buffer | null }> {
+  if (!request.headers.get('content-type')?.includes('multipart/form-data')) {
+    return { text: parseText(await readJson(request)), image: null };
+  }
+  const form = await request.formData().catch(() => {
+    throw new HttpError(400, 'We could not read that upload.');
+  });
+  const text = parseText({ text: form.get('text') ?? '' });
+  const file = form.get('image');
+  if (!(file instanceof File) || file.size === 0) return { text, image: null };
+  if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) {
+    throw new HttpError(400, 'Send a JPG, PNG or WebP image.');
+  }
+  if (file.size > MAX_IMAGE_BYTES) throw new HttpError(400, 'Images can be up to 5 MB.');
+  return { text, image: Buffer.from(await file.arrayBuffer()) };
+}
+
+function parseText(body: unknown): string {
+  const parsed = sendMessageSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Type a message first.');
+  }
+  return parsed.data.text;
+}
+
 /** Streams newline-delimited JSON: { type: 'text' | 'replace' | 'done' | 'error', … }. */
 export async function POST(request: Request, { params }: Params) {
   return handleRoute('chat.send_error', async () => {
     const workspaceId = await activeWorkspaceId();
     const id = await conversationId(params);
-    const body = sendMessageSchema.safeParse(await readJson(request));
-    if (!body.success) {
-      throw new HttpError(400, body.error.issues[0]?.message ?? 'Type a message first.');
-    }
-    const run = await sendMessage(workspaceId, id, body.data.text);
+    const { text, image } = await readMessage(request);
+    const run = await sendMessage(workspaceId, id, text, image);
 
     const encoder = new TextEncoder();
     // The tab may close mid-reply; the turn still finishes and is saved, we just stop sending.

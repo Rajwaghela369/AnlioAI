@@ -192,6 +192,8 @@ model Message {
   /// customer | agent | outcome (posted by the request watcher)
   role           String
   text           String
+  /// The customer sent an image; only its check result was kept, never the image.
+  hasImage       Boolean  @default(false) @map("has_image")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { ChatPreview } from './chat-preview';
 
@@ -11,7 +11,7 @@ export function Hero() {
         <div>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#33D8FB]/25 bg-[#33D8FB]/8 px-3 py-1.5 text-xs font-medium text-[#8deaff]">
             <span className="size-1.5 rounded-full bg-[#33D8FB]" />
-            Support that knows your business
+            MVP · early preview
           </div>
           <h1 className="max-w-3xl text-4xl font-semibold leading-[1.06] tracking-[-0.05em] text-white sm:text-6xl lg:text-7xl">
             An AI support agent built from{' '}
@@ -20,32 +20,27 @@ export function Hero() {
             </span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-            Anlio AI reads your database, learns your business, and answers customers in your tone.
-            Anything with consequences goes to your team in Notion, with a brief, so people make the
-            decisions.
+            Anlio AI reads your Supabase data (read-only) and answers customers in a web chat.
+            Anything that needs a decision goes to your team in Notion.
+          </p>
+          <p className="mt-4 max-w-2xl rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm leading-6 text-slate-300">
+            This is a working MVP for testing, not a finished product. Expect rough edges; your
+            feedback shapes what comes next.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[#33D8FB] px-5 py-3 text-sm font-semibold text-[#0F1633] shadow-[0_0_28px_rgba(51,216,251,0.22)] transition hover:bg-[#7be7ff]"
               href="/sign-up"
             >
-              Set up your business
+              Try the MVP
               <ArrowRight className="size-4" />
             </Link>
             <a
               className="inline-flex items-center justify-center rounded-full border border-white/15 px-5 py-3 text-sm font-medium text-white transition hover:border-[#33D8FB]/50 hover:text-[#8deaff]"
-              href="#how"
+              href="#scope"
             >
-              See how it works
+              What&apos;s included
             </a>
-          </div>
-          <div className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-400">
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="size-3.5 text-[#33D8FB]" /> Read-only by design
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="size-3.5 text-[#33D8FB]" /> Human decisions stay human
-            </span>
           </div>
         </div>
         <ChatPreview />

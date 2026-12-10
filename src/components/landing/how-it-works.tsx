@@ -38,8 +38,12 @@ export function HowItWorks() {
             How it works
           </p>
           <h2 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Set up in five steps.
+            From your records to useful conversations.
           </h2>
+          <p className="mt-4 leading-7 text-slate-400">
+            Set up the context once. Anlio AI uses it to answer the everyday questions and route the
+            important ones.
+          </p>
         </div>
         <Reveal className="mt-12" stagger>
           <div className="relative grid gap-7 md:grid-cols-5 md:gap-5">

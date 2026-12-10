@@ -9,17 +9,14 @@ export function CallToAction() {
         <div className="lp-glow absolute left-1/2 top-0 size-80 -translate-x-1/2 rounded-full bg-[#33D8FB]/15 blur-3xl" />
         <div className="relative">
           <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Try the MVP on your own data
+            Ready to try the MVP on your own data?
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-slate-400">
-            You need a Supabase database, a Notion page and a Cognee Cloud account.
-          </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Link
               className="inline-flex items-center gap-2 rounded-full bg-[#33D8FB] px-5 py-3 text-sm font-semibold text-[#0F1633] transition hover:bg-[#7be7ff]"
               href="/sign-up"
             >
-              Try the MVP
+              Set up your business
               <ArrowRight className="size-4" />
             </Link>
             <Link

@@ -39,8 +39,8 @@ export function LandingNav() {
           <a className="transition-colors hover:text-[#33D8FB]" href="#how">
             How it works
           </a>
-          <a className="transition-colors hover:text-[#33D8FB]" href="#scope">
-            What&apos;s included
+          <a className="transition-colors hover:text-[#33D8FB]" href="#features">
+            Features
           </a>
         </nav>
 
@@ -52,7 +52,7 @@ export function LandingNav() {
             className="inline-flex items-center justify-center rounded-full bg-[#33D8FB] px-4 py-2 font-semibold text-[#0F1633] shadow-[0_0_24px_rgba(51,216,251,0.2)] transition hover:bg-[#7be7ff]"
             href="/sign-up"
           >
-            Try the MVP
+            Set up your business
           </Link>
         </div>
       </div>

@@ -12,7 +12,7 @@ export function ChatPreview() {
             </div>
             <div>
               <p className="text-sm font-medium text-white">Anlio support</p>
-              <p className="text-xs text-slate-400">Example chat</p>
+              <p className="text-xs text-slate-400">Online now</p>
             </div>
           </div>
           <span className="size-2 rounded-full bg-[#33D8FB] shadow-[0_0_10px_#33D8FB]" />
